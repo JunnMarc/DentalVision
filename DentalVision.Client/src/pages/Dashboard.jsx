@@ -1,378 +1,397 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { 
-  FaUserFriends, 
-  FaCalendarCheck, 
-  FaDollarSign, 
-  FaClipboardList, 
-  FaArrowRight, 
-  FaExclamationCircle 
-} from 'react-icons/fa';
-import { Link } from 'react-router-dom';
-
 import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-} from 'chart.js';
-import { Line, Bar } from 'react-chartjs-2';
+  FaUserFriends,
+  FaCalendarCheck,
+  FaDollarSign,
+  FaMicroscope,
+  FaBuilding,
+  FaCheckCircle,
+  FaClock,
+  FaExclamationTriangle,
+  FaCog,
+  FaChartLine
+} from 'react-icons/fa';
+import MetricCard from '../components/common/MetricCard';
+import PageHeader from '../components/common/PageHeader';
+import QuickActionToolbar from '../components/dashboard/QuickActionToolbar';
+import RecentAppointmentsList from '../components/dashboard/RecentAppointmentsList';
+import PlaqueActivityFeed from '../components/dashboard/PlaqueActivityFeed';
+import Modal from '../components/common/Modal';
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
-
-const Dashboard = () => {
+export const Dashboard = () => {
   const { user, hasRole } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        let endpoint = '/dashboard/admin';
-        if (hasRole(['Dentist'])) endpoint = '/dashboard/dentist';
-        if (hasRole(['Dental Staff'])) endpoint = '/dashboard/receptionist';
+  // SuperAdmin Tenant Config Modal
+  const [selectedTenant, setSelectedTenant] = useState(null);
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [configFormData, setConfigFormData] = useState({
+    tier: 'Basic',
+    maxUsers: 5,
+    maxScans: 50,
+    enableBilling: true,
+    enableReports: true,
+    themeColor: '#14B8A6'
+  });
 
-        const response = await api.get(endpoint);
-        setData(response.data);
-      } catch (error) {
-        console.error("Error fetching dashboard statistics:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      let endpoint = '/dashboard/admin';
+      if (hasRole(['Dentist'])) endpoint = '/dashboard/dentist';
+      if (hasRole(['Dental Staff'])) endpoint = '/dashboard/receptionist';
+      if (hasRole(['SuperAdministrator'])) endpoint = '/dashboard/superadmin';
+
+      const response = await api.get(endpoint);
+      setData(response.data);
+    } catch (error) {
+      console.error("Error fetching dashboard statistics:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchDashboardData();
   }, [user]);
 
+  const handleToggleTenantStatus = async (tenantId) => {
+    try {
+      const response = await api.put(`/tenants/${tenantId}/toggle-status`);
+      setData(prev => ({
+        ...prev,
+        tenants: prev.tenants.map(t => t.id === tenantId ? { ...t, isActive: response.data.isActive } : t)
+      }));
+    } catch (error) {
+      alert(error.response?.data?.message || "Failed to update tenant status.");
+    }
+  };
+
+  const handleOpenConfigModal = (tenant) => {
+    setSelectedTenant(tenant);
+    setConfigFormData({
+      tier: tenant.subscriptionTier || 'Basic',
+      maxUsers: tenant.maxUsers || 5,
+      maxScans: tenant.maxPlaqueAnalysesPerMonth || 50,
+      enableBilling: tenant.enableBilling !== false,
+      enableReports: tenant.enableReports !== false,
+      themeColor: tenant.themeColor || '#14B8A6'
+    });
+    setIsConfigModalOpen(true);
+  };
+
+  const handleSaveConfig = async (e) => {
+    e.preventDefault();
+    if (!selectedTenant) return;
+    try {
+      await api.put(`/tenants/${selectedTenant.id}/limits`, {
+        subscriptionTier: configFormData.tier,
+        maxUsers: parseInt(configFormData.maxUsers),
+        maxPlaqueAnalysesPerMonth: parseInt(configFormData.maxScans),
+        enableBilling: configFormData.enableBilling,
+        enableReports: configFormData.enableReports,
+        themeColor: configFormData.themeColor
+      });
+      setIsConfigModalOpen(false);
+      fetchDashboardData();
+    } catch (err) {
+      alert("Failed to save tenant configuration.");
+    }
+  };
+
   if (loading) {
-    return <div className="text-center py-5"><div className="spinner-border text-primary" role="status"></div></div>;
-  }
-
-  // --- ADMINISTRATOR DASHBOARD VIEW ---
-  if (hasRole(['Administrator'])) {
-    const revenueChartData = {
-      labels: data?.revenueTrend?.map(d => d.label) || [],
-      datasets: [
-        {
-          label: 'Monthly Revenue (₱)',
-          data: data?.revenueTrend?.map(d => d.value) || [],
-          borderColor: '#2563EB',
-          backgroundColor: 'rgba(37, 99, 235, 0.1)',
-          tension: 0.3,
-          fill: true
-        }
-      ]
-    };
-
-    const growthChartData = {
-      labels: data?.patientGrowth?.map(d => d.label) || [],
-      datasets: [
-        {
-          label: 'Patient Registrations',
-          data: data?.patientGrowth?.map(d => d.value) || [],
-          backgroundColor: '#14B8A6'
-        }
-      ]
-    };
-
     return (
-      <div>
-        <h3 className="mb-4 font-weight-bold">Administrator Dashboard</h3>
-        
-        {/* Metric Cards */}
-        <div className="row g-4 mb-4">
-          <div className="col-md-3">
-            <div className="clinic-card stat-card d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Total Patients</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.totalPatients}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-primary bg-light ms-3">
-                <FaUserFriends />
-              </div>
-            </div>
-          </div>
-          <div className="col-md-3">
-            <div className="clinic-card stat-card teal d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Today's Appointments</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.todaysAppointments}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-info bg-light ms-3" style={{ color: '#14B8A6' }}>
-                <FaCalendarCheck />
-              </div>
-            </div>
-          </div>
-          <div className="col-md-3">
-            <div className="clinic-card stat-card green d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Monthly Revenue</h6>
-                <h3 className="m-0 font-weight-bold text-end">₱{data?.monthlyRevenue?.toLocaleString()}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-success bg-light ms-3">
-                <span className="text-success font-weight-bold" style={{ fontSize: 18 }}>₱</span>
-              </div>
-            </div>
-          </div>
-          <div className="col-md-3">
-            <div className="clinic-card stat-card red d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Pending Analysing</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.pendingReportsCount}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-danger bg-light ms-3">
-                <FaClipboardList />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Analytics Charts */}
-        <div className="row g-4">
-          <div className="col-md-6">
-            <div className="clinic-card">
-              <h5 className="mb-3 font-weight-bold">Revenue Growth Trend</h5>
-              <Line data={revenueChartData} />
-            </div>
-          </div>
-          <div className="col-md-6">
-            <div className="clinic-card">
-              <h5 className="mb-3 font-weight-bold">Patient Growth Trend</h5>
-              <Bar data={growthChartData} />
-            </div>
-          </div>
-        </div>
+      <div className="container-fluid p-4 text-center">
+        <div className="spinner-border text-primary my-5" role="status" />
       </div>
     );
   }
 
-  // --- DENTIST DASHBOARD VIEW ---
-  if (hasRole(['Dentist'])) {
-    return (
-      <div>
-        <h3 className="mb-4 font-weight-bold">Dentist Dashboard</h3>
-        
-        {/* Metric Cards */}
-        <div className="row g-4 mb-4">
-          <div className="col-md-4">
-            <div className="clinic-card stat-card d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Today's Patients</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.todaysPatientsCount}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-primary bg-light ms-3">
-                <FaUserFriends />
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="clinic-card stat-card red d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Pending Gumline Validation</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.pendingValidations?.length || 0}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-danger bg-light ms-3">
-                <FaExclamationCircle />
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="clinic-card stat-card green d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Recent Clinical Reports</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.recentReports?.length || 0}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-success bg-light ms-3">
-                <FaClipboardList />
-              </div>
-            </div>
-          </div>
-        </div>
+  return (
+    <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
+      {/* Page Header */}
+      <PageHeader
+        title={
+          hasRole(['SuperAdministrator']) ? "Platform Super-Admin Console" :
+          hasRole(['Dentist']) ? `Welcome, Dr. ${user?.firstName} ${user?.lastName}` :
+          hasRole(['Dental Staff']) ? "Front Desk & Reception Dashboard" :
+          "Clinic Overview & Performance"
+        }
+        subtitle={
+          hasRole(['SuperAdministrator']) ? "Multi-tenant dental SaaS subscriptions and global system telemetry." :
+          hasRole(['Dentist']) ? "Real-time AI plaque detection queues, patient records, and consultation schedules." :
+          "Comprehensive overview of appointments, patients, and clinical revenue."
+        }
+        icon={hasRole(['SuperAdministrator']) ? FaBuilding : FaChartLine}
+      />
 
-        {/* Validation and Reports Tables */}
-        <div className="row g-4">
-          {/* Pending Validations */}
-          <div className="col-md-6">
-            <div className="clinic-card">
-              <h5 className="mb-3 font-weight-bold">Plaque Mapping Tasks</h5>
-              {data?.pendingValidations?.length === 0 ? (
-                <p className="text-muted small">No pending plaque maps to validate.</p>
-              ) : (
-                <div className="table-responsive">
-                  <table className="table table-hover table-clinic align-middle">
-                    <thead>
-                      <tr>
-                        <th>Patient</th>
-                        <th>Coverage</th>
-                        <th>Uploaded At</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data?.pendingValidations?.map(v => (
-                        <tr key={v.analysisId}>
-                          <td className="font-weight-bold">{v.patientName}</td>
-                          <td><span className="badge bg-danger">{v.coveragePercentage}%</span></td>
-                          <td>{new Date(v.uploadedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                          <td>
-                            <Link to={`/plaque/validate/${v.analysisId}`} className="btn btn-sm btn-teal-clinic">
-                              Map <FaArrowRight size={10} />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+      {/* SUPERADMINISTRATOR VIEW */}
+      {hasRole(['SuperAdministrator']) && (
+        <>
+          <div className="row g-3 mb-4">
+            <div className="col-md-3">
+              <MetricCard
+                title="Total Dental Clinics"
+                value={data?.totalTenants || 0}
+                subtitle="Registered clinic tenants"
+                icon={FaBuilding}
+                variant="primary"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Active SaaS Tenants"
+                value={data?.activeTenants || 0}
+                subtitle="Operational clinics"
+                icon={FaCheckCircle}
+                variant="success"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Global Users"
+                value={data?.totalUsers || 0}
+                subtitle="Clinicians & staff members"
+                icon={FaUserFriends}
+                variant="info"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="AI Plaque Scans"
+                value={data?.totalScans || 0}
+                subtitle="Processed platform-wide"
+                icon={FaMicroscope}
+                variant="purple"
+              />
             </div>
           </div>
 
-          {/* Recent Reports */}
-          <div className="col-md-6">
-            <div className="clinic-card">
-              <h5 className="mb-3 font-weight-bold">Recent Clinical Assessment History</h5>
-              {data?.recentReports?.length === 0 ? (
-                <p className="text-muted small">No recent reports found.</p>
-              ) : (
-                <div className="table-responsive">
-                  <table className="table table-hover table-clinic align-middle">
-                    <thead>
-                      <tr>
-                        <th>Patient</th>
-                        <th>Plaque %</th>
-                        <th>Date</th>
-                        <th>View</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data?.recentReports?.map(r => (
-                        <tr key={r.reportId}>
-                          <td className="font-weight-bold">{r.patientName}</td>
-                          <td>{r.plaquePercentage}%</td>
-                          <td>{new Date(r.reportDate).toLocaleDateString()}</td>
-                          <td>
-                            <Link to={`/reports/${r.reportId}`} className="btn btn-sm btn-primary-clinic">
-                              View
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+          {/* Tenants Management Table */}
+          <div className="card shadow-sm border-0 bg-white" style={{ borderRadius: '16px' }}>
+            <div className="card-header bg-white border-0 p-4 pb-2">
+              <h5 className="font-weight-bold text-dark mb-0">Registered Clinic Tenants</h5>
             </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // --- DENTAL STAFF DASHBOARD VIEW ---
-  if (hasRole(['Dental Staff'])) {
-    return (
-      <div>
-        <h3 className="mb-4 font-weight-bold">Dental Staff Dashboard</h3>
-
-        {/* Metric Cards */}
-        <div className="row g-4 mb-4">
-          <div className="col-md-4">
-            <div className="clinic-card stat-card d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Queue Today</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.activeQueueCount} Patients</h3>
-              </div>
-              <div className="stat-icon-wrapper text-primary bg-light ms-3">
-                <FaCalendarCheck />
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="clinic-card stat-card red d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Unpaid Invoices</h6>
-                <h3 className="m-0 font-weight-bold text-end">{data?.totalUnpaidInvoices} Bills</h3>
-              </div>
-              <div className="stat-icon-wrapper text-danger bg-light ms-3">
-                <FaClipboardList />
-              </div>
-            </div>
-          </div>
-          <div className="col-md-4">
-            <div className="clinic-card stat-card green d-flex justify-content-between align-items-center">
-              <div className="w-100">
-                <h6 className="text-muted small mb-1 text-start">Total Outstanding</h6>
-                <h3 className="m-0 font-weight-bold text-end">₱{data?.unpaidBalanceSum?.toLocaleString()}</h3>
-              </div>
-              <div className="stat-icon-wrapper text-success bg-light ms-3">
-                <span className="text-success font-weight-bold" style={{ fontSize: 18 }}>₱</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Daily Schedule List */}
-        <div className="clinic-card">
-          <h5 className="mb-3 font-weight-bold">Today's Appointment Schedule</h5>
-          {data?.scheduledToday?.length === 0 ? (
-            <p className="text-muted small">No appointments scheduled for today.</p>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-hover table-clinic align-middle">
-                <thead>
-                  <tr>
-                    <th>Time</th>
-                    <th>Patient</th>
-                    <th>Dentist</th>
-                    <th>Status</th>
-                    <th>Billing</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data?.scheduledToday?.map(s => (
-                    <tr key={s.appointmentId}>
-                      <td className="font-weight-bold">
-                        {new Date(s.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </td>
-                      <td>{s.patientName}</td>
-                      <td>{s.dentistName}</td>
-                      <td>
-                        <span className={`badge ${s.status === 'Completed' ? 'bg-success' : 'bg-primary'}`}>
-                          {s.status}
-                        </span>
-                      </td>
-                      <td>
-                        <Link to={`/billing`} className="btn btn-sm btn-teal-clinic">
-                          Bill
-                        </Link>
-                      </td>
+            <div className="card-body p-4 pt-0">
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0 text-start" style={{ fontSize: '13.5px' }}>
+                  <thead className="table-light">
+                    <tr>
+                      <th className="py-3 px-4">Clinic Name</th>
+                      <th className="py-3">Subdomain Slug</th>
+                      <th className="py-3">Tier</th>
+                      <th className="py-3">User Limit</th>
+                      <th className="py-3">Monthly Scan Limit</th>
+                      <th className="py-3">Status</th>
+                      <th className="py-3 text-end px-4">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data?.tenants || []).map(t => (
+                      <tr key={t.id}>
+                        <td className="py-3 px-4 font-weight-bold">{t.name}</td>
+                        <td className="py-3 text-muted">{t.slug}.dentalvision.io</td>
+                        <td className="py-3"><span className="badge bg-primary-subtle text-primary px-2">{t.subscriptionTier || 'Basic'}</span></td>
+                        <td className="py-3">{t.maxUsers} seats</td>
+                        <td className="py-3">{t.maxPlaqueAnalysesPerMonth} scans/mo</td>
+                        <td className="py-3">
+                          <span className={`badge ${t.isActive ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`}>
+                            {t.isActive ? 'Active' : 'Suspended'}
+                          </span>
+                        </td>
+                        <td className="py-3 text-end px-4">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary me-2"
+                            onClick={() => handleOpenConfigModal(t)}
+                          >
+                            <FaCog /> Configure
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${t.isActive ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                            onClick={() => handleToggleTenantStatus(t.id)}
+                          >
+                            {t.isActive ? 'Suspend' : 'Activate'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          )}
-        </div>
-      </div>
-    );
-  }
+          </div>
+        </>
+      )}
 
-  return null;
+      {/* DENTIST & CLINICAL DASHBOARD */}
+      {hasRole(['Dentist']) && (
+        <>
+          <div className="row g-3 mb-4">
+            <div className="col-md-3">
+              <MetricCard
+                title="Pending AI Verifications"
+                value={Array.isArray(data?.pendingValidations) ? data.pendingValidations.length : (data?.pendingValidations || 0)}
+                subtitle="Awaiting clinician sign-off"
+                icon={FaExclamationTriangle}
+                variant="warning"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Today's Consultations"
+                value={data?.todaysPatientsCount ?? data?.todayAppointmentsCount ?? 0}
+                subtitle="Scheduled for you today"
+                icon={FaCalendarCheck}
+                variant="primary"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Completed Exams"
+                value={Array.isArray(data?.recentReports) ? data.recentReports.length : (data?.completedExamsCount || 0)}
+                subtitle="This month"
+                icon={FaCheckCircle}
+                variant="success"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Active Patients"
+                value={data?.totalPatients ?? (Array.isArray(data?.recentReports) ? data.recentReports.length : 0)}
+                subtitle="Under clinic care"
+                icon={FaUserFriends}
+                variant="info"
+              />
+            </div>
+          </div>
+
+          <QuickActionToolbar hasRole={hasRole} />
+
+          <div className="row g-4">
+            <div className="col-lg-6">
+              <RecentAppointmentsList appointments={data?.todayAppointments || []} />
+            </div>
+            <div className="col-lg-6">
+              <PlaqueActivityFeed analyses={data?.pendingValidations || data?.recentAnalyses || []} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ADMIN & RECEPTIONIST DASHBOARD */}
+      {!hasRole(['SuperAdministrator', 'Dentist']) && (
+        <>
+          <div className="row g-3 mb-4">
+            <div className="col-md-3">
+              <MetricCard
+                title="Total Registered Patients"
+                value={data?.totalPatients || 0}
+                subtitle="Digital patient charts"
+                icon={FaUserFriends}
+                variant="primary"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Today's Appointments"
+                value={data?.todayAppointmentsCount || 0}
+                subtitle="Confirmed consultations"
+                icon={FaCalendarCheck}
+                variant="success"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Monthly Billed Revenue"
+                value={`₱${(data?.monthlyRevenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+                subtitle="Current billing cycle"
+                icon={FaDollarSign}
+                variant="info"
+              />
+            </div>
+            <div className="col-md-3">
+              <MetricCard
+                title="Pending Booking Requests"
+                value={data?.pendingRequestsCount || 0}
+                subtitle="Awaiting desk confirmation"
+                icon={FaClock}
+                variant="warning"
+              />
+            </div>
+          </div>
+
+          <QuickActionToolbar hasRole={hasRole} />
+
+          <div className="row g-4">
+            <div className="col-lg-6">
+              <RecentAppointmentsList appointments={data?.todayAppointments || []} />
+            </div>
+            <div className="col-lg-6">
+              <PlaqueActivityFeed analyses={data?.recentAnalyses || []} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* SuperAdmin Tenant Configuration Modal */}
+      <Modal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+        title={`Configure Limits: ${selectedTenant?.name}`}
+        subtitle="Manage SaaS subscription limits and feature access"
+        icon={FaCog}
+        size="md"
+      >
+        <form onSubmit={handleSaveConfig}>
+          <div className="row g-3 text-start">
+            <div className="col-12">
+              <label className="form-label small font-weight-bold">Subscription Plan</label>
+              <select
+                className="form-select"
+                value={configFormData.tier}
+                onChange={(e) => setConfigFormData({ ...configFormData, tier: e.target.value })}
+              >
+                <option value="Basic">Basic (Solo Practice)</option>
+                <option value="Professional">Professional (Group Clinic)</option>
+                <option value="Enterprise">Enterprise (Hospital Network)</option>
+              </select>
+            </div>
+            <div className="col-6">
+              <label className="form-label small font-weight-bold">Max Clinicians / Staff</label>
+              <input
+                type="number"
+                className="form-control"
+                value={configFormData.maxUsers}
+                onChange={(e) => setConfigFormData({ ...configFormData, maxUsers: e.target.value })}
+              />
+            </div>
+            <div className="col-6">
+              <label className="form-label small font-weight-bold">Monthly AI Scans Limit</label>
+              <input
+                type="number"
+                className="form-control"
+                value={configFormData.maxScans}
+                onChange={(e) => setConfigFormData({ ...configFormData, maxScans: e.target.value })}
+              />
+            </div>
+            <div className="col-12 text-end mt-4">
+              <button type="button" className="btn btn-outline-secondary me-2 px-3" onClick={() => setIsConfigModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary px-4 font-weight-bold">
+                Save Limits ✓
+              </button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
 };
 
 export default Dashboard;

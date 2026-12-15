@@ -1,227 +1,261 @@
-import React, { useState, useEffect } from 'react';
-import api from '../services/api';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  FaCalendarAlt,
+  FaCalendarPlus,
+  FaSync,
+  FaSearch,
+  FaUserClock,
+  FaCheckCircle,
+  FaExclamationCircle
+} from 'react-icons/fa';
 import { useAuth } from '../contexts/AuthContext';
-import { FaCalendarPlus, FaUser, FaClock, FaCheckCircle } from 'react-icons/fa';
-import { useForm } from 'react-hook-form';
+import useDentists from '../hooks/useDentists';
+import usePatients from '../hooks/usePatients';
+import useAppointments from '../hooks/useAppointments';
+import QuickBookModal from '../components/appointments/QuickBookModal';
+import AppointmentIntakeModal from '../components/appointments/AppointmentIntakeModal';
+import AppointmentTable from '../components/appointments/AppointmentTable';
 
-const AppointmentCalendar = () => {
-  const [appointments, setAppointments] = useState([]);
-  const [patients, setPatients] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const { hasRole } = useAuth();
-  
-  const { register, handleSubmit, reset } = useForm();
+const getTodayDateString = () => {
+  return new Date().toISOString().split('T')[0];
+};
 
-  // Seeded dentists mapping
-  const dentists = [
-    { id: 2, name: "Dr. John Smith (Orthodontics)" },
-    { id: 3, name: "Dr. Sarah Connor (Periodontics)" },
-    { id: 4, name: "Dr. Michael Bluth (Endodontics)" },
-    { id: 5, name: "Dr. Emily Watson (Pediatric)" },
-    { id: 6, name: "Dr. Robert Miller (Prosthodontics)" }
-  ];
+export const AppointmentCalendar = () => {
+  const navigate = useNavigate();
+  const { user, hasRole } = useAuth();
 
-  const fetchAppointments = async (date = '') => {
+  // Custom data hooks
+  const { dentists } = useDentists();
+  const { patients, refetch: refetchPatients } = usePatients();
+  const {
+    appointments,
+    loading,
+    selectedDate,
+    setSelectedDate,
+    refetch: refetchAppointments,
+    updateStatus
+  } = useAppointments(getTodayDateString());
+
+  // Search filter
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Modals state
+  const [showQuickBookModal, setShowQuickBookModal] = useState(false);
+  const [showIntakeModal, setShowIntakeModal] = useState(false);
+  const [activeIntakeAppt, setActiveIntakeAppt] = useState(null);
+
+  // Toast / Alert banner
+  const [toast, setToast] = useState(null);
+
+  const showNotification = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4500);
+  };
+
+  const handleUpdateStatus = async (id, newStatus) => {
     try {
-      const response = await api.get(`/appointments${date ? `?date=${date}` : ''}`);
-      setAppointments(response.data);
-    } catch (error) {
-      console.error("Error fetching appointments:", error);
-    } finally {
-      setLoading(false);
+      await updateStatus(id, newStatus);
+      showNotification("Appointment status updated successfully.");
+    } catch (err) {
+      showNotification("Failed to update status.", "danger");
     }
   };
 
-  const fetchPatients = async () => {
-    try {
-      const response = await api.get('/patients');
-      setPatients(response.data);
-    } catch (error) {
-      console.error("Error loading patients for scheduler:", error);
-    }
+  const handleOpenIntakeModal = (appt) => {
+    setActiveIntakeAppt(appt);
+    setShowIntakeModal(true);
   };
 
-  useEffect(() => {
-    fetchAppointments(selectedDate);
-  }, [selectedDate]);
-
-  useEffect(() => {
-    if (showModal) {
-      fetchPatients();
-    }
-  }, [showModal]);
-
-  const onSubmit = async (data) => {
-    try {
-      // Assemble datetime string
-      const datetime = `${data.appointmentDate}T${data.appointmentTime}:00`;
-      const payload = {
-        patientId: parseInt(data.patientId),
-        dentistId: parseInt(data.dentistId),
-        appointmentDate: datetime,
-        reason: data.reason,
-        notes: data.notes
-      };
-
-      await api.post('/appointments', payload);
-      setShowModal(false);
-      reset();
-      fetchAppointments(selectedDate);
-    } catch (error) {
-      console.error("Error scheduling appointment:", error);
-    }
+  const handleNavigateToValidation = (appt) => {
+    navigate(`/consultation/${appt.id}`, {
+      state: {
+        appointmentId: appt.id,
+        patientId: appt.patientId,
+        patientName: appt.patientName
+      }
+    });
   };
 
-  const handleUpdateStatus = async (id, status) => {
-    try {
-      await api.put(`/appointments/${id}/status`, { status });
-      fetchAppointments(selectedDate);
-    } catch (error) {
-      console.error("Error updating appointment status:", error);
-    }
-  };
+  // Filter appointments by patient search term
+  const filteredAppointments = appointments.filter((appt) => {
+    if (!searchTerm.trim()) return true;
+    const term = searchTerm.toLowerCase();
+    const name = (appt.patientName || '').toLowerCase();
+    const dentist = (appt.dentistName || '').toLowerCase();
+    const reason = (appt.reason || '').toLowerCase();
+    const code = (appt.patientCode || '').toLowerCase();
+    return name.includes(term) || dentist.includes(term) || reason.includes(term) || code.includes(term);
+  });
+
+  const pendingCount = appointments.filter(a => a.status === 4).length;
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h3 className="font-weight-bold m-0">Appointment Calendar</h3>
-        {hasRole(['Dental Staff', 'Administrator']) && (
-          <button 
-            className="btn btn-primary-clinic d-flex align-items-center gap-2"
-            onClick={() => setShowModal(true)}
-          >
-            <FaCalendarPlus /> Schedule Appointment
-          </button>
-        )}
-      </div>
-
-      <div className="row g-4">
-        {/* Date Selector Card */}
-        <div className="col-md-3">
-          <div className="clinic-card">
-            <h5 className="font-weight-bold mb-3">Select Date</h5>
-            <input 
-              type="date" 
-              className="form-control" 
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              style={{ borderRadius: '8px' }}
-            />
-            <div className="mt-3 text-muted small">
-              Viewing scheduled bookings for this date.
-            </div>
+    <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
+      {/* Toast Alert */}
+      {toast && (
+        <div
+          className={`alert alert-${toast.type} shadow-sm border-0 d-flex align-items-center justify-content-between position-fixed top-0 end-0 m-4`}
+          style={{ zIndex: 1100, minWidth: '320px', borderRadius: '12px' }}
+        >
+          <div className="d-flex align-items-center gap-2">
+            {toast.type === 'success' ? <FaCheckCircle /> : <FaExclamationCircle />}
+            <span className="small font-weight-bold">{toast.message}</span>
           </div>
-        </div>
-
-        {/* Schedule List */}
-        <div className="col-md-9">
-          <div className="clinic-card">
-            <h5 className="font-weight-bold mb-3">Booked Consultations</h5>
-            {loading ? (
-              <div className="text-center py-5"><div className="spinner-border text-primary" role="status"></div></div>
-            ) : appointments.length === 0 ? (
-              <p className="text-muted py-4">No appointments scheduled for this date.</p>
-            ) : (
-              <div className="d-flex flex-column gap-3">
-                {appointments.map(appt => (
-                  <div key={appt.id} className="border rounded p-3 d-flex justify-content-between align-items-center bg-light">
-                    <div className="d-flex align-items-center gap-3">
-                      <div className="bg-primary text-white rounded p-2" style={{ backgroundColor: '#2563EB' }}>
-                        <FaClock size={18} />
-                      </div>
-                      <div>
-                        <h6 className="m-0 font-weight-bold" style={{ color: '#1E293B' }}>
-                          {new Date(appt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </h6>
-                        <span className="small text-muted d-block mt-1">
-                          Patient: <strong>{appt.patientName}</strong> | Dentist: <strong>{appt.dentistName}</strong>
-                        </span>
-                        <span className="xsmall text-secondary d-block mt-1">Reason: {appt.reason || 'Routine visit'}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="d-flex align-items-center gap-2">
-                      <span className={`badge px-2 py-1 ${appt.status === 0 ? 'bg-primary' : appt.status === 1 ? 'bg-success' : 'bg-danger'}`}>
-                        {appt.status === 0 ? 'Scheduled' : appt.status === 1 ? 'Completed' : appt.status === 2 ? 'Cancelled' : 'No Show'}
-                      </span>
-                      
-                      {appt.status === 0 && (
-                        <button 
-                          onClick={() => handleUpdateStatus(appt.id, 1)} // Mark completed
-                          className="btn btn-sm btn-outline-success py-1 d-flex align-items-center gap-1"
-                          style={{ fontSize: 11 }}
-                        >
-                          <FaCheckCircle /> Complete
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Book Appointment Modal */}
-      {showModal && (
-        <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content" style={{ borderRadius: '16px', overflow: 'hidden' }}>
-              <div className="modal-header bg-primary text-white border-0 py-3" style={{ backgroundColor: '#2563EB' }}>
-                <h5 className="modal-title font-weight-bold">Schedule Appointment</h5>
-                <button type="button" className="btn-close btn-close-white" onClick={() => setShowModal(false)}></button>
-              </div>
-              <form onSubmit={handleSubmit(onSubmit)}>
-                <div className="modal-body p-4">
-                  <div className="row g-3">
-                    <div className="col-12">
-                      <label className="form-label small font-weight-bold">Select Patient</label>
-                      <select className="form-select" {...register("patientId", { required: true })}>
-                        <option value="">-- Choose Patient --</option>
-                        {patients.map(p => (
-                          <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label small font-weight-bold">Select Dentist</label>
-                      <select className="form-select" {...register("dentistId", { required: true })}>
-                        <option value="">-- Choose Dentist --</option>
-                        {dentists.map(d => (
-                          <option key={d.id} value={d.id}>{d.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Select Date</label>
-                      <input type="date" className="form-control" {...register("appointmentDate", { required: true })} />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Select Time</label>
-                      <input type="time" className="form-control" {...register("appointmentTime", { required: true })} />
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label small font-weight-bold">Reason for Visit</label>
-                      <input type="text" className="form-control" placeholder="e.g. Scaling, filling, checkup" {...register("reason")} />
-                    </div>
-                    <div className="col-12">
-                      <label className="form-label small font-weight-bold">Notes</label>
-                      <textarea className="form-control" rows="2" placeholder="Any additional notes..." {...register("notes")}></textarea>
-                    </div>
-                  </div>
-                </div>
-                <div className="modal-footer border-0 p-3 bg-light">
-                  <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Cancel</button>
-                  <button type="submit" className="btn btn-primary-clinic">Book Slot</button>
-                </div>
-              </form>
-            </div>
-          </div>
+          <button type="button" className="btn-close" onClick={() => setToast(null)} />
         </div>
       )}
+
+      {/* Header Bar */}
+      <div className="card shadow-sm border-0 p-4 mb-4 bg-white" style={{ borderRadius: '16px' }}>
+        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h4 className="font-weight-bold text-dark mb-1 d-flex align-items-center gap-2">
+              <FaCalendarAlt className="text-primary" /> Clinic Appointment Schedule
+            </h4>
+            <p className="text-muted small mb-0">
+              Manage daily consultations, progressive patient intake workflows, and clinician assignments.
+            </p>
+          </div>
+
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            {/* Date Picker Control */}
+            <div className="input-group input-group-sm" style={{ width: 'auto' }}>
+              <span className="input-group-text bg-light text-muted border-end-0">
+                <FaCalendarAlt size={12} />
+              </span>
+              <input
+                type="date"
+                className="form-control"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                style={{ maxWidth: '140px' }}
+              />
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setSelectedDate(getTodayDateString())}
+              >
+                Today
+              </button>
+            </div>
+
+            {/* Refresh */}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 px-3"
+              onClick={() => {
+                refetchAppointments();
+                refetchPatients();
+              }}
+              title="Refresh Appointments"
+            >
+              <FaSync size={11} className={loading ? 'fa-spin' : ''} /> Refresh
+            </button>
+
+            {/* Quick Book Action */}
+            <button
+              type="button"
+              className="btn btn-sm btn-primary d-flex align-items-center gap-1.5 px-3.5 py-1.5 font-weight-bold shadow-sm"
+              onClick={() => setShowQuickBookModal(true)}
+            >
+              <FaCalendarPlus size={13} /> New Appointment (Quick Book)
+            </button>
+          </div>
+        </div>
+
+        {/* Pending Requests Alert Banner */}
+        {pendingCount > 0 && (
+          <div
+            className="d-flex align-items-center justify-content-between p-3 rounded mt-3 border"
+            style={{ backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }}
+          >
+            <div className="d-flex align-items-center gap-2 text-warning-emphasis">
+              <FaUserClock size={16} className="text-warning" />
+              <span className="small font-weight-bold">
+                You have {pendingCount} patient booking request{pendingCount > 1 ? 's' : ''} awaiting clinic approval.
+              </span>
+            </div>
+            <span className="badge bg-warning text-dark font-weight-bold">Action Needed</span>
+          </div>
+        )}
+
+        {/* Search & Filter Bar */}
+        <div className="row g-2 mt-2 pt-2 border-top">
+          <div className="col-md-6 col-lg-5">
+            <div className="input-group input-group-sm">
+              <span className="input-group-text bg-light border-end-0 text-muted">
+                <FaSearch size={12} />
+              </span>
+              <input
+                type="text"
+                className="form-control border-start-0"
+                placeholder="Filter by patient name, clinician, reason, or PAT code..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary border-start-0"
+                  onClick={() => setSearchTerm('')}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="col-md-6 col-lg-7 text-md-end text-muted small d-flex align-items-center justify-content-md-end">
+            <span>Showing <strong>{filteredAppointments.length}</strong> appointment{filteredAppointments.length !== 1 ? 's' : ''}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Appointment Table View */}
+      {loading ? (
+        <div className="card shadow-sm border-0 p-5 text-center bg-white" style={{ borderRadius: '16px' }}>
+          <div className="spinner-border text-primary mx-auto mb-2" role="status" />
+          <div className="small text-muted">Loading appointments schedule...</div>
+        </div>
+      ) : (
+        <AppointmentTable
+          appointments={filteredAppointments}
+          onUpdateStatus={handleUpdateStatus}
+          onOpenIntakeModal={handleOpenIntakeModal}
+          onNavigateToValidation={handleNavigateToValidation}
+          isDentist={hasRole(['Dentist'])}
+          currentUserId={user?.id}
+        />
+      )}
+
+      {/* 3-Step Progressive Quick Booking Wizard Modal */}
+      <QuickBookModal
+        isOpen={showQuickBookModal}
+        onClose={() => setShowQuickBookModal(false)}
+        dentists={dentists}
+        patients={patients}
+        initialDate={selectedDate}
+        onSuccess={() => {
+          refetchAppointments();
+          refetchPatients();
+          showNotification("Appointment successfully reserved!");
+        }}
+      />
+
+      {/* Standalone Clinical Check-In & Medical Intake Modal */}
+      <AppointmentIntakeModal
+        isOpen={showIntakeModal}
+        onClose={() => {
+          setShowIntakeModal(false);
+          setActiveIntakeAppt(null);
+        }}
+        appointment={activeIntakeAppt}
+        onSuccess={() => {
+          refetchAppointments();
+          refetchPatients();
+          showNotification("Patient health intake & check-in successfully saved!");
+        }}
+      />
     </div>
   );
 };

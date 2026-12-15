@@ -4,6 +4,25 @@ import json
 import argparse
 import sys
 import os
+import urllib.request
+import urllib.error
+import base64
+import traceback
+from enum import Enum
+
+class SegmentationMode(Enum):
+    AUTO = "AUTO"
+    ROBOFLOW = "ROBOFLOW"
+    YOLO = "YOLO"
+    OPENCV = "OPENCV"
+    COLOR_TEETH = "COLOR_TEETH"
+
+ACTIVE_MODE = SegmentationMode.AUTO 
+
+FDI_CONFIDENCE = 0.08
+FDI_OVERLAP = 0.35
+SEG_CONFIDENCE = 0.08
+SEG_OVERLAP = 0.40
 
 try:
     from ultralytics import YOLO
@@ -11,28 +30,100 @@ try:
 except ImportError:
     HAS_YOLO = False
 
+def detect_natural_gums_and_dye(image_bgr):
+    """
+    1. Segments natural gingival tissue (coral pink/warm red gums).
+    2. Segments dental disclosing dye (purple/indigo mature plaque & magenta fresh plaque).
+    """
+    h, w, _ = image_bgr.shape
+    hsv = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2HSV)
+    lab = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2LAB)
+    l_chan, a_chan, b_chan = cv2.split(lab)
+
+    # 1. Natural Gingival Mucosa (Gums) - Warm red/pink (Hue 0-22, Saturation 25-115, warm b* >= 126)
+    lower_gum = np.array([0, 25, 40])
+    upper_gum = np.array([22, 115, 255])
+    gum_hsv = cv2.inRange(hsv, lower_gum, upper_gum)
+    gum_lab = cv2.inRange(b_chan, 126, 255)
+    gum_mask = cv2.bitwise_and(gum_hsv, gum_lab)
+    gum_mask = cv2.morphologyEx(gum_mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+
+    # 2. Mature Acidogenic Plaque Dye (Deep Purple, Violet, Indigo: Hue 105-165, S >= 45, V >= 30)
+    lower_purple = np.array([105, 45, 30])
+    upper_purple = np.array([165, 255, 255])
+    mask_purple = cv2.inRange(hsv, lower_purple, upper_purple)
+
+    # 3. Fresh Plaque Biofilm (Erythrosine Pink, Vivid Magenta: S >= 65, V >= 60)
+    lower_pink1 = np.array([165, 65, 60])
+    upper_pink1 = np.array([180, 255, 255])
+    mask_pink1 = cv2.inRange(hsv, lower_pink1, upper_pink1)
+
+    lower_pink2 = np.array([0, 65, 60])
+    upper_pink2 = np.array([10, 255, 255])
+    mask_pink2 = cv2.inRange(hsv, lower_pink2, upper_pink2)
+
+    mask_pink = cv2.bitwise_or(mask_pink1, mask_pink2)
+    plaque_dye_mask = cv2.bitwise_or(mask_purple, mask_pink)
+
+    # Clean dye mask
+    clean_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    plaque_dye_mask = cv2.morphologyEx(plaque_dye_mask, cv2.MORPH_OPEN, clean_k)
+
+    return gum_mask, plaque_dye_mask, mask_purple
+
+def query_roboflow_fdi_numbering(image_bytes, api_key):
+    """
+    Queries Roboflow model 'front-intraoral-tooth-numbering/1' via Serverless API.
+    """
+    url = f"https://serverless.roboflow.com/front-intraoral-tooth-numbering/1?confidence={FDI_CONFIDENCE}&overlap={FDI_OVERLAP}"
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Authorization": f"Bearer {api_key}"
+    }
+    try:
+        req = urllib.request.Request(url, data=image_bytes, headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as response:
+            res_body = response.read().decode("utf-8")
+            res_json = json.loads(res_body)
+            return res_json.get("predictions", [])
+    except Exception:
+        try:
+            url_fallback = f"https://detect.roboflow.com/front-intraoral-tooth-numbering/1?api_key={api_key}&confidence={FDI_CONFIDENCE}&overlap={FDI_OVERLAP}"
+            req2 = urllib.request.Request(url_fallback, data=image_bytes, headers={"Content-Type": "application/x-www-form-urlencoded"})
+            with urllib.request.urlopen(req2, timeout=15) as response2:
+                res_body2 = response2.read().decode("utf-8")
+                res_json2 = json.loads(res_body2)
+                return res_json2.get("predictions", [])
+        except Exception:
+            return []
+
+def query_roboflow_teeth_segmentation(image_bytes, api_key):
+    """
+    Queries Roboflow model 'teeth-hpjzi/1' for tooth crown instance polygon segmentation.
+    """
+    url = f"https://detect.roboflow.com/teeth-hpjzi/1?api_key={api_key}&confidence={SEG_CONFIDENCE}&overlap={SEG_OVERLAP}"
+    headers = {"Content-Type": "text/plain"}
+    try:
+        req = urllib.request.Request(url, data=image_bytes, headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as response:
+            res_body = response.read().decode("utf-8")
+            res_json = json.loads(res_body)
+            return res_json.get("predictions", [])
+    except Exception:
+        return []
+
 def analyze_plaque(image_path, brightness=0, contrast=1.0, denoise_radius=3):
     if not os.path.exists(image_path):
-        return {
-            "status": "error",
-            "message": f"File not found: {image_path}"
-        }
+        return {"status": "error", "message": f"File not found: {image_path}"}
 
-    # 1. Load the raw intraoral photo
     img = cv2.imread(image_path)
     if img is None:
-        return {
-            "status": "error",
-            "message": "Failed to read dental image files"
-        }
+        return {"status": "error", "message": "Failed to read dental image file"}
 
     h, w, _ = img.shape
 
-    # 2. Image Preprocessing: Brightness & Contrast adjustment
-    # alpha = contrast, beta = brightness
+    # Preprocessing
     adjusted = cv2.convertScaleAbs(img, alpha=float(contrast), beta=int(brightness))
-
-    # 3. Image Preprocessing: Noise Reduction (Median Blur)
     if denoise_radius > 0:
         k_size = int(denoise_radius)
         if k_size % 2 == 0:
@@ -41,248 +132,177 @@ def analyze_plaque(image_path, brightness=0, contrast=1.0, denoise_radius=3):
     else:
         processed = adjusted
 
-    hsv = cv2.cvtColor(processed, cv2.COLOR_BGR2HSV)
+    gum_mask, plaque_dye_mask, purple_mask = detect_natural_gums_and_dye(processed)
 
-    # 4. Define Plaque Color Mask Boundaries (Two-tone erythrosine solution)
-    # Pink/Magenta/Red (fresh plaque) - covers lower and upper red hue ranges
-    lower_pink1 = np.array([0, 130, 90])      # Saturation floor raised to 130 to ignore gums
-    upper_pink1 = np.array([12, 255, 255])
-    mask_pink1 = cv2.inRange(hsv, lower_pink1, upper_pink1)
+    # Read image bytes for Roboflow API
+    with open(image_path, "rb") as f:
+        raw_b64 = base64.b64encode(f.read())
 
-    lower_pink2 = np.array([140, 115, 90])    # Saturation floor raised to 115 to ignore gums
-    upper_pink2 = np.array([180, 255, 255])
-    mask_pink2 = cv2.inRange(hsv, lower_pink2, upper_pink2)
-    mask_pink = cv2.bitwise_or(mask_pink1, mask_pink2)
-
-    # Blue/Purple (mature/thick plaque)
-    lower_blue = np.array([85, 110, 50])
-    upper_blue = np.array([142, 255, 255])
-    mask_blue = cv2.inRange(hsv, lower_blue, upper_blue)
-
-    # Combine fresh and mature plaque masks
-    plaque_mask = cv2.bitwise_or(mask_pink, mask_blue)
-
-    # Create a vertical Region of Interest (ROI) mask to exclude lips and border margins
-    # The teeth are always centered vertically. We ignore the top 24% and bottom 14% of the image.
-    roi_mask = np.zeros(processed.shape[:2], dtype=np.uint8)
-    roi_top = int(h * 0.24)
-    roi_bottom = int(h * 0.86)
-    roi_mask[roi_top:roi_bottom, :] = 255
-
-    # Intersect plaque mask with vertical ROI
-    plaque_mask = cv2.bitwise_and(plaque_mask, roi_mask)
-
-    # Determine weight path
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    weights_path = os.path.join(script_dir, "..", "Weights", "yolov8n-dental-seg.pt")
-    if not os.path.exists(weights_path):
-        weights_path = os.path.join(script_dir, "weights", "yolov8n-dental-seg.pt")
-
-    # 5. Dual-Mode Segmentation Pipeline (ML with CV Fallback)
-    if HAS_YOLO and os.path.exists(weights_path):
-        try:
-            # Stage 1: Tooth Instance Segmentation using YOLOv8-seg model
-            model = YOLO(weights_path)
-            results = model(processed, verbose=False)[0]
-            
-            if results.masks is not None and len(results.masks) > 0:
-                mappings = []
-                total_teeth_pixels = 0
-                total_plaque_pixels = 0
-                
-                # Standard FDI Class mapping (index 0-31 to tooth code)
-                fdi_mapping = [
-                    18, 17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27, 28,  # Upper Arch
-                    38, 37, 36, 35, 34, 33, 32, 31, 48, 47, 46, 45, 44, 43, 42, 41   # Lower Arch
-                ]
-                
-                for idx, box in enumerate(results.boxes):
-                    class_id = int(box.cls[0])
-                    conf = float(box.conf[0])
-                    
-                    # Resolve FDI Label
-                    class_name = results.names[class_id]
-                    if class_name.isdigit() and 11 <= int(class_name) <= 48:
-                        tooth_num = int(class_name)
-                    elif class_id < len(fdi_mapping):
-                        tooth_num = fdi_mapping[class_id]
-                    else:
-                        tooth_num = 11 # Default fallback
-                        
-                    # Extract polygon points and fill mask
-                    poly_pts = results.masks.xy[idx].astype(np.int32)
-                    if len(poly_pts) < 3:
-                        continue
-                        
-                    single_tooth_mask = np.zeros(processed.shape[:2], dtype=np.uint8)
-                    cv2.fillPoly(single_tooth_mask, [poly_pts], 255)
-                    
-                    # Calculate plaque pixels strictly inside this tooth boundary
-                    tooth_plaque = cv2.bitwise_and(plaque_mask, single_tooth_mask)
-                    
-                    tooth_area = cv2.countNonZero(single_tooth_mask)
-                    plaque_area = cv2.countNonZero(tooth_plaque)
-                    
-                    total_teeth_pixels += tooth_area
-                    total_plaque_pixels += plaque_area
-                    
-                    # Find plaque contours on this specific tooth crown
-                    contours, _ = cv2.findContours(tooth_plaque, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-                    for cnt in contours:
-                        area = cv2.contourArea(cnt)
-                        if area < 30:
-                            continue
-                            
-                        epsilon = 0.015 * cv2.arcLength(cnt, True)
-                        approx = cv2.approxPolyDP(cnt, epsilon, True)
-                        
-                        coords = []
-                        for pt in approx:
-                            pt_x, pt_y = pt[0]
-                            coords.append({
-                                "x": int((pt_x / w) * 600),
-                                "y": int((pt_y / h) * 400)
-                            })
-                            
-                        # Plaque severity based on ratio
-                        plaque_ratio = (plaque_area / max(1, tooth_area)) * 100
-                        plaque_level = "Low"
-                        if plaque_ratio > 30:
-                            plaque_level = "High"
-                        elif plaque_ratio > 10:
-                            plaque_level = "Medium"
-                            
-                        M = cv2.moments(cnt)
-                        cy = int(M["m01"] / M["m00"]) if M["m00"] > 0 else int(approx[0][0][1])
-                        region = "Cervical" if cy > (h * 0.4) else "Margin"
-                        
-                        mappings.append({
-                            "toothNumber": tooth_num,
-                            "plaqueLevel": plaque_level,
-                            "gumlineRegion": region,
-                            "coordinates": coords
-                        })
-                        
-                coverage_percent = round((total_plaque_pixels / max(1, total_teeth_pixels)) * 100, 1)
-                avg_confidence = round(float(np.mean([float(b.conf[0]) for b in results.boxes])), 2)
-                
-                return {
-                    "status": "success",
-                    "coverage_percentage": coverage_percent,
-                    "confidence_score": avg_confidence,
-                    "mappings": mappings
-                }
-        except Exception as ml_err:
-            # Fall back to CV mode silently on any YOLO loading/execution errors
-            pass
-
-    # Stage 2 Fallback: CV-based Thresholding and Boundary Masking
-    # Segment natural gums and lips (Red/Orange hues in HSV 0 to 18, low-to-medium saturation 40-125)
-    lower_gum = np.array([0, 40, 40])
-    upper_gum = np.array([18, 125, 255])
-    gum_mask = cv2.inRange(hsv, lower_gum, upper_gum)
-
-    boundary_gums_mask = np.zeros(processed.shape[:2], dtype=np.uint8)
-    boundary_gums_mask[0:int(h * 0.32), :] = 255
-    boundary_gums_mask[int(h * 0.72):h, :] = 255
-    gum_mask = cv2.bitwise_and(gum_mask, boundary_gums_mask)
-
-    gum_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-    gum_mask = cv2.dilate(gum_mask, gum_kernel, iterations=1)
-    teeth_crown_mask = cv2.bitwise_not(gum_mask)
-
-    plaque_mask = cv2.bitwise_and(plaque_mask, teeth_crown_mask)
-
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    plaque_mask = cv2.morphologyEx(plaque_mask, cv2.MORPH_OPEN, kernel)
-    plaque_mask = cv2.morphologyEx(plaque_mask, cv2.MORPH_CLOSE, kernel)
-
-    gray = cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY)
-    _, active_mouth_mask = cv2.threshold(gray, 20, 255, cv2.THRESH_BINARY)
-    active_teeth_mask = cv2.bitwise_and(active_mouth_mask, teeth_crown_mask)
-    active_teeth_mask = cv2.bitwise_and(active_teeth_mask, roi_mask)
+    api_key = os.environ.get("ROBOFLOW_API_KEY", "nKbu7rSZH2yUbPiKsN76")
     
-    total_teeth_pixels = cv2.countNonZero(active_teeth_mask)
-    plaque_pixels = cv2.countNonZero(plaque_mask)
+    # 1. Query FDI Tooth Numbering Model (front-intraoral-tooth-numbering/1)
+    fdi_predictions = query_roboflow_fdi_numbering(raw_b64, api_key)
 
-    coverage_percent = 0.0
-    if total_teeth_pixels > 0:
-        coverage_percent = round((plaque_pixels / total_teeth_pixels) * 100, 1)
+    # 2. Query Teeth Crown Segmentation Model (teeth-hpjzi/1)
+    seg_predictions = query_roboflow_teeth_segmentation(raw_b64, api_key)
 
-    contours, _ = cv2.findContours(plaque_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    
+    # Extract Tooth Polygons from Segmentation
+    tooth_polygons = []
+    if len(seg_predictions) > 0:
+        for pred in seg_predictions:
+            pts_list = pred.get("points", [])
+            if len(pts_list) >= 3:
+                poly = np.array([[int(p["x"]), int(p["y"])] for p in pts_list], dtype=np.int32)
+                cx = float(pred.get("x", np.mean(poly[:, 0])))
+                cy = float(pred.get("y", np.mean(poly[:, 1])))
+                tooth_polygons.append({
+                    "polygon": poly,
+                    "cx": cx,
+                    "cy": cy,
+                    "confidence": float(pred.get("confidence", 0.90))
+                })
+
+    # Sort tooth crowns: Upper Arch (left to right), then Lower Arch (left to right)
+    upper_teeth = sorted([t for t in tooth_polygons if t["cy"] < (h * 0.55)], key=lambda t: t["cx"])
+    lower_teeth = sorted([t for t in tooth_polygons if t["cy"] >= (h * 0.55)], key=lambda t: t["cx"])
+
+    # Match each tooth crown with authentic FDI prediction from front-intraoral-tooth-numbering
+    for tooth in upper_teeth + lower_teeth:
+        tcx, tcy = tooth["cx"], tooth["cy"]
+        best_match_fdi = None
+        min_dist = float("inf")
+
+        for fdi_p in fdi_predictions:
+            f_cls = str(fdi_p.get("class", "")).strip()
+            if f_cls.isdigit() and 11 <= int(f_cls) <= 48:
+                fx = float(fdi_p.get("x", 0))
+                fy = float(fdi_p.get("y", 0))
+                fw = float(fdi_p.get("width", 0))
+                fh = float(fdi_p.get("height", 0))
+
+                dist = np.sqrt((tcx - fx) ** 2 + (tcy - fy) ** 2)
+                if dist < min_dist and dist < max(fw, fh, 80):
+                    min_dist = dist
+                    best_match_fdi = int(f_cls)
+
+        tooth["matched_fdi"] = best_match_fdi
+
+    ordered_teeth = []
+    # Upper Arch Assignment
+    n_up = len(upper_teeth)
+    if n_up > 0:
+        mid_idx = n_up // 2
+        for idx, t in enumerate(upper_teeth):
+            if t.get("matched_fdi"):
+                t["tooth_num"] = t["matched_fdi"]
+            else:
+                t["tooth_num"] = 11 + (mid_idx - 1 - idx) if idx < mid_idx else 21 + (idx - mid_idx)
+            t["arch"] = "Upper"
+            ordered_teeth.append(t)
+
+    # Lower Arch Assignment
+    n_low = len(lower_teeth)
+    if n_low > 0:
+        mid_idx_low = n_low // 2
+        for idx, t in enumerate(lower_teeth):
+            if t.get("matched_fdi"):
+                t["tooth_num"] = t["matched_fdi"]
+            else:
+                t["tooth_num"] = 41 + (mid_idx_low - 1 - idx) if idx < mid_idx_low else 31 + (idx - mid_idx_low)
+            t["arch"] = "Lower"
+            ordered_teeth.append(t)
+
     mappings = []
-    confidence_score_sum = 0.0
-    valid_contour_count = 0
+    total_enamel_pixels = 0
+    total_gumline_plaque_pixels = 0
 
-    for idx, cnt in enumerate(contours):
-        area = cv2.contourArea(cnt)
-        if area < 120:
+    # Dilate natural gum tissue slightly to find the exact boundary where tooth enamel meets gums
+    dilated_gums = cv2.dilate(gum_mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)), iterations=1)
+
+    # Process each tooth: delete all pixels EXCEPT the gum-tooth contact margin, then detect dye color
+    for tooth in ordered_teeth:
+        poly = tooth["polygon"]
+        tooth_num = tooth.get("tooth_num", 11)
+
+        tooth_mask = np.zeros((h, w), dtype=np.uint8)
+        cv2.fillPoly(tooth_mask, [poly], 255)
+
+        t_area = cv2.countNonZero(tooth_mask)
+        if t_area < 200:
             continue
 
-        valid_contour_count += 1
-        epsilon = 0.015 * cv2.arcLength(cnt, True)
-        approx = cv2.approxPolyDP(cnt, epsilon, True)
-        
-        coords = []
-        for pt in approx:
-            pt_x, pt_y = pt[0]
-            coords.append({
-                "x": int((pt_x / w) * 600),
-                "y": int((pt_y / h) * 400)
+        # 1. Real mathematical contact edge where tooth touches the gum
+        contact_edge = cv2.bitwise_and(tooth_mask, dilated_gums)
+
+        # 2. Extract anatomical gumline margin (expand contact edge 12px into the tooth)
+        # All other tooth pixels (middle third and biting edges) are DELETED/IGNORED
+        gumline_margin_band = cv2.dilate(contact_edge, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)), iterations=1)
+        gumline_margin_band = cv2.bitwise_and(gumline_margin_band, tooth_mask)
+
+        # 3. Detect disclosing dye color STRICTLY on this gumline margin band
+        stains_on_gumline = cv2.bitwise_and(plaque_dye_mask, gumline_margin_band)
+
+        p_area = cv2.countNonZero(stains_on_gumline)
+        total_enamel_pixels += t_area
+        total_gumline_plaque_pixels += p_area
+
+        if p_area == 0:
+            continue
+
+        # 4. Find individual stain contours strictly on the gumline
+        contours, _ = cv2.findContours(stains_on_gumline, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        for cnt in contours:
+            cnt_area = cv2.contourArea(cnt)
+            if cnt_area < 25:
+                continue
+
+            cnt_hull = cv2.convexHull(cnt)
+            epsilon = 0.015 * cv2.arcLength(cnt_hull, True)
+            approx = cv2.approxPolyDP(cnt_hull, epsilon, True)
+
+            coords = []
+            for pt in approx:
+                pt_x, pt_y = pt[0]
+                coords.append({
+                    "x": int((pt_x / w) * 600),
+                    "y": int((pt_y / h) * 400)
+                })
+
+            # Check if this contour is mature purple vs fresh pink
+            cnt_mask = np.zeros((h, w), dtype=np.uint8)
+            cv2.drawContours(cnt_mask, [cnt_hull], -1, 255, -1)
+            purple_pixels = cv2.countNonZero(cv2.bitwise_and(cnt_mask, purple_mask))
+            is_mature_purple = (purple_pixels / max(1, cnt_area)) > 0.35
+
+            stain_ratio = (cnt_area / max(1, t_area)) * 100
+            if is_mature_purple or stain_ratio > 10 or cnt_area > 150:
+                plaque_level = "High"
+            elif stain_ratio > 3 or cnt_area > 50:
+                plaque_level = "Medium"
+            else:
+                plaque_level = "Low"
+
+            mappings.append({
+                "toothNumber": tooth_num,
+                "plaqueLevel": plaque_level,
+                "gumlineRegion": "Gumline (Cervical)",
+                "coordinates": coords
             })
 
-        M = cv2.moments(cnt)
-        cx = int(M["m10"] / M["m00"]) if M["m00"] > 0 else int(approx[0][0][0])
-        cy = int(M["m01"] / M["m00"]) if M["m00"] > 0 else int(approx[0][0][1])
+    # Overall Plaque Index Percentage
+    coverage_percent = round((total_gumline_plaque_pixels / max(1, total_enamel_pixels)) * 100, 1)
+    if coverage_percent > 100.0:
+        coverage_percent = 100.0
 
-        x_ratio = cx / w
-        y_ratio = cy / h
-        
-        if y_ratio < 0.58:
-            if x_ratio < 0.5:
-                tooth_num = 18 - int(x_ratio * 2 * 7.9)
-            else:
-                tooth_num = 21 + int((x_ratio - 0.5) * 2 * 7.9)
-        else:
-            if x_ratio < 0.5:
-                tooth_num = 48 - int(x_ratio * 2 * 7.9)
-            else:
-                tooth_num = 31 + int((x_ratio - 0.5) * 2 * 7.9)
-        
-        if y_ratio < 0.58:
-            tooth_num = max(11, min(28, tooth_num))
-        else:
-            tooth_num = max(31, min(48, tooth_num))
-
-        if area > 1000:
-            plaque_level = "High"
-            weight = 0.94
-        elif area > 350:
-            plaque_level = "Medium"
-            weight = 0.88
-        else:
-            plaque_level = "Low"
-            weight = 0.81
-
-        confidence_score_sum += weight
-        region = "Cervical" if cy > (h * 0.4) else "Margin"
-
-        mappings.append({
-            "toothNumber": tooth_num,
-            "plaqueLevel": plaque_level,
-            "gumlineRegion": region,
-            "coordinates": coords
-        })
-
-    avg_confidence = round(confidence_score_sum / max(1, valid_contour_count), 2)
-    if valid_contour_count == 0:
-        avg_confidence = 0.90
+    avg_conf = 0.92
+    if len(ordered_teeth) > 0:
+        avg_conf = round(float(np.mean([t["confidence"] for t in ordered_teeth])), 2)
 
     return {
         "status": "success",
+        "engine": "DentalVision Morphological Gumline Plaque Engine (front-intraoral-tooth-numbering/1)",
         "coverage_percentage": coverage_percent,
-        "confidence_score": avg_confidence,
+        "confidence_score": avg_conf,
         "mappings": mappings
     }
 

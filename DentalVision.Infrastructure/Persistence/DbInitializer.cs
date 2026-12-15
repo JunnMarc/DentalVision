@@ -5,6 +5,7 @@ using System.Text.Json;
 using DentalVision.Domain.Entities;
 using DentalVision.Domain.Enums;
 using DentalVision.Application.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace DentalVision.Infrastructure.Persistence
 {
@@ -12,10 +13,66 @@ namespace DentalVision.Infrastructure.Persistence
     {
         public static void Initialize(DentalVisionDbContext context)
         {
+            bool needsRecreation = false;
+            try
+            {
+                // Verify new table columns exist
+                _ = context.Patients.Any(p => p.IsProfileCompleted);
+                _ = context.Appointments.Any(a => a.IsIntakeCompleted);
+
+                // If there's no system tenant slug, we force recreation to apply the new seed layout
+                if (!context.Tenants.Any(t => t.Slug == "system"))
+                {
+                    needsRecreation = true;
+                }
+            }
+            catch
+            {
+                needsRecreation = true;
+            }
+
+            if (needsRecreation)
+            {
+                Console.WriteLine("Recreating database to apply Super Admin tenant separation...");
+                context.Database.EnsureDeleted();
+            }
+
             context.Database.EnsureCreated();
 
+            // 0. Seed tenants
+            if (!context.Tenants.Any())
+            {
+                var systemTenant = new Tenant
+                {
+                    Name = "DentalVision SaaS System",
+                    Slug = "system",
+                    IsActive = true,
+                    SubscriptionTier = "Enterprise",
+                    MaxUsers = 999,
+                    MaxPlaqueAnalysesPerMonth = 9999,
+                    EnableBilling = true,
+                    EnableReports = true,
+                    ThemeColor = "#2563EB"
+                };
+                var defaultClinicTenant = new Tenant
+                {
+                    Name = "DentalVision Central Clinic",
+                    Slug = "default",
+                    IsActive = true,
+                    SubscriptionTier = "Professional",
+                    MaxUsers = 10,
+                    MaxPlaqueAnalysesPerMonth = 100,
+                    EnableBilling = true,
+                    EnableReports = true,
+                    ThemeColor = "#14B8A6"
+                };
+                context.Tenants.Add(systemTenant);
+                context.Tenants.Add(defaultClinicTenant);
+                context.SaveChanges(); // systemTenant = 1, defaultClinicTenant = 2
+            }
+
             // Look for any users.
-            if (context.Users.Any())
+            if (context.Users.IgnoreQueryFilters().Any())
             {
                 return;   // DB has been seeded
             }
@@ -39,9 +96,23 @@ namespace DentalVision.Infrastructure.Persistence
             // 2. Seed Users
             var users = new List<User>();
             
+            // Super Admin (Developer Owner)
+            var superAdminUser = new User
+            {
+                TenantId = 1,
+                Email = "superadmin@dentalvision.com",
+                PasswordHash = PasswordHasher.HashPassword("SuperAdmin123!"),
+                FirstName = "Developer",
+                LastName = "Owner",
+                Role = UserRole.SuperAdministrator,
+                IsActive = true
+            };
+            users.Add(superAdminUser);
+
             // Admin
             var adminUser = new User
             {
+                TenantId = 2,
                 Email = "admin@dentalvision.com",
                 PasswordHash = PasswordHasher.HashPassword("Admin123!"),
                 FirstName = "Arthur",
@@ -58,6 +129,7 @@ namespace DentalVision.Infrastructure.Persistence
             {
                 var dentistUser = new User
                 {
+                    TenantId = 2,
                     Email = $"dentist{i}@dentalvision.com",
                     PasswordHash = PasswordHasher.HashPassword("Dentist123!"),
                     FirstName = i switch { 1 => "John", 2 => "Sarah", 3 => "Michael", 4 => "Emily", 5 => "Robert", _ => "Dentist" },
@@ -75,6 +147,7 @@ namespace DentalVision.Infrastructure.Persistence
             {
                 var receptionistUser = new User
                 {
+                    TenantId = 2,
                     Email = $"receptionist{i}@dentalvision.com",
                     PasswordHash = PasswordHasher.HashPassword("Recept123!"),
                     FirstName = i switch { 1 => "Alice", 2 => "Bob", 3 => "Clara", _ => "Receptionist" },
@@ -85,6 +158,31 @@ namespace DentalVision.Infrastructure.Persistence
                 users.Add(receptionistUser);
                 receptionistUsers.Add(receptionistUser);
             }
+
+            // Demo Patient Users
+            var patientUser1 = new User
+            {
+                TenantId = 2,
+                Email = "james.smith@gmail.com",
+                PasswordHash = PasswordHasher.HashPassword("Patient123!"),
+                FirstName = "James",
+                LastName = "Smith",
+                Role = UserRole.Patient,
+                IsActive = true
+            };
+            users.Add(patientUser1);
+
+            var newPatientUser = new User
+            {
+                TenantId = 2,
+                Email = "newpatient@dentalvision.com",
+                PasswordHash = PasswordHasher.HashPassword("Patient123!"),
+                FirstName = "New",
+                LastName = "User",
+                Role = UserRole.Patient,
+                IsActive = true
+            };
+            users.Add(newPatientUser);
 
             context.Users.AddRange(users);
             context.SaveChanges();
@@ -122,16 +220,23 @@ namespace DentalVision.Infrastructure.Persistence
             var rand = new Random(42);
             for (int i = 0; i < 20; i++)
             {
+                var isCompleted = (i % 5 != 0);
                 var patient = new Patient
                 {
+                    TenantId = 2,
+                    PatientCode = $"PAT-00{i+1:D2}",
                     FirstName = firstNames[i],
                     LastName = lastNames[i],
-                    DateOfBirth = DateTime.UtcNow.AddYears(-rand.Next(18, 65)).AddDays(-rand.Next(1, 365)),
+                    DateOfBirth = isCompleted ? DateTime.UtcNow.AddYears(-rand.Next(18, 65)).AddDays(-rand.Next(1, 365)) : null,
                     Gender = genders[i],
                     Phone = $"+1-555-01{i:D2}",
                     Email = $"{firstNames[i].ToLower()}.{lastNames[i].ToLower()}@gmail.com",
-                    Address = $"{100 + i * 5} Maple Avenue, Suite {i + 1}",
-                    MedicalHistory = i % 4 == 0 ? "High blood pressure, Penicillin allergy." : "No significant medical history.",
+                    Address = isCompleted ? $"{100 + i * 5} Maple Avenue, Suite {i + 1}" : "",
+                    MedicalHistory = isCompleted ? (i % 4 == 0 ? "High blood pressure, Penicillin allergy." : "No significant medical history.") : "",
+                    Allergies = isCompleted ? (i % 4 == 0 ? "Penicillin, Latex" : "None known") : "",
+                    EmergencyContactName = isCompleted ? $"{lastNames[(i + 2) % lastNames.Length]} Family" : "",
+                    EmergencyContactPhone = isCompleted ? $"+1-555-99{i:D2}" : "",
+                    IsProfileCompleted = isCompleted,
                     CreatedAt = DateTime.UtcNow.AddMonths(-3)
                 };
                 patients.Add(patient);
@@ -140,8 +245,8 @@ namespace DentalVision.Infrastructure.Persistence
             context.SaveChanges();
 
             // Retrieve saved Dentists
-            var activeDentists = context.Dentists.ToList();
-            var activePatients = context.Patients.ToList();
+            var activeDentists = context.Dentists.IgnoreQueryFilters().ToList();
+            var activePatients = context.Patients.IgnoreQueryFilters().ToList();
 
             // 4. Seed 50 Appointments
             var appointments = new List<Appointment>();
@@ -152,9 +257,11 @@ namespace DentalVision.Infrastructure.Persistence
                 
                 // Spread appointments from 30 days ago to 10 days in the future
                 var appointmentDate = DateTime.Today.AddDays(-30 + (i * 4 / 5)).AddHours(9 + (i % 8));
+                var isIntakeDone = (i % 3 != 0);
 
                 var appointment = new Appointment
                 {
+                    TenantId = 2,
                     PatientId = patient.Id,
                     DentistId = dentist.Id,
                     AppointmentDate = appointmentDate,
@@ -163,6 +270,8 @@ namespace DentalVision.Infrastructure.Persistence
                              (i % 3 == 1) ? "Cavity Filling on Lower Molar" :
                              "Plaque Mapping and Gum Assessment",
                     Notes = i % 5 == 0 ? "Patient reports sensitivity to cold liquids." : "",
+                    IsIntakeCompleted = isIntakeDone,
+                    IntakeNotes = isIntakeDone ? "Patient intake & health checklist confirmed." : "Awaiting clinic check-in / intake completion.",
                     CreatedAt = appointmentDate.AddDays(-5)
                 };
                 appointments.Add(appointment);
@@ -170,15 +279,24 @@ namespace DentalVision.Infrastructure.Persistence
             context.Appointments.AddRange(appointments);
             context.SaveChanges();
 
-            // 5. Seed 50 Invoices & 50 Plaque Analyses (for completed appointments)
-            var completedAppointments = context.Appointments.Where(a => a.Status == AppointmentStatus.Completed).ToList();
-            var billingServices = new[] 
+            // 5. Seed Services Table
+            if (!context.Services.IgnoreQueryFilters().Any())
             {
-                new { Desc = "Dental Consultation", Price = 75.00m },
-                new { Desc = "Professional Scaling & Polishing", Price = 120.00m },
-                new { Desc = "Composite Filling", Price = 150.00m },
-                new { Desc = "Dental X-Ray", Price = 50.00m }
-            };
+                var services = new List<Service>
+                {
+                    new Service { TenantId = 2, ServiceName = "Dental Consultation", Price = 75.00m, Description = "Comprehensive dental assessment and consult." },
+                    new Service { TenantId = 2, ServiceName = "Professional Scaling & Polishing", Price = 120.00m, Description = "Complete prophylaxis and scale cleaning." },
+                    new Service { TenantId = 2, ServiceName = "Composite Filling", Price = 150.00m, Description = "Composite resin dental restoration for caries." },
+                    new Service { TenantId = 2, ServiceName = "Dental X-Ray", Price = 50.00m, Description = "Intraoral X-Ray imaging check." }
+                };
+                context.Services.AddRange(services);
+                context.SaveChanges();
+            }
+
+            var dbServices = context.Services.IgnoreQueryFilters().ToList();
+
+            // 6. Seed 50 Invoices & 50 Plaque Analyses (for completed appointments)
+            var completedAppointments = context.Appointments.IgnoreQueryFilters().Where(a => a.Status == AppointmentStatus.Completed).ToList();
 
             for (int i = 0; i < completedAppointments.Count; i++)
             {
@@ -187,6 +305,7 @@ namespace DentalVision.Infrastructure.Persistence
                 // --- INVOICING ---
                 var invoice = new Invoice
                 {
+                    TenantId = 2,
                     PatientId = appt.PatientId,
                     AppointmentId = appt.Id,
                     InvoiceDate = appt.AppointmentDate.AddHours(1),
@@ -195,24 +314,30 @@ namespace DentalVision.Infrastructure.Persistence
                     CreatedAt = appt.AppointmentDate.AddHours(1)
                 };
 
-                // Add 1 or 2 invoice items
+                // Add 1 or 2 invoice items with proper ServiceId references
+                var chosenService1 = dbServices[i % dbServices.Count];
                 var item1 = new InvoiceItem
                 {
-                    Description = billingServices[i % billingServices.Length].Desc,
-                    UnitPrice = billingServices[i % billingServices.Length].Price,
+                    TenantId = 2,
+                    ServiceId = chosenService1.Id,
+                    Description = chosenService1.ServiceName,
+                    UnitPrice = chosenService1.Price,
                     Quantity = 1,
-                    LineTotal = billingServices[i % billingServices.Length].Price
+                    LineTotal = chosenService1.Price
                 };
                 invoice.Items.Add(item1);
 
                 if (i % 2 == 0)
                 {
+                    var chosenService2 = dbServices[(i + 1) % dbServices.Count];
                     var item2 = new InvoiceItem
                     {
-                        Description = billingServices[(i + 1) % billingServices.Length].Desc,
-                        UnitPrice = billingServices[(i + 1) % billingServices.Length].Price,
+                        TenantId = 2,
+                        ServiceId = chosenService2.Id,
+                        Description = chosenService2.ServiceName,
+                        UnitPrice = chosenService2.Price,
                         Quantity = 1,
-                        LineTotal = billingServices[(i + 1) % billingServices.Length].Price
+                        LineTotal = chosenService2.Price
                     };
                     invoice.Items.Add(item2);
                 }
@@ -228,6 +353,7 @@ namespace DentalVision.Infrastructure.Persistence
 
                     var payment = new Payment
                     {
+                        TenantId = 2,
                         AmountPaid = invoice.GrandTotal,
                         PaymentDate = invoice.InvoiceDate.AddMinutes(15),
                         PaymentMethod = PaymentMethod.Card,
@@ -243,6 +369,7 @@ namespace DentalVision.Infrastructure.Persistence
 
                     var payment = new Payment
                     {
+                        TenantId = 2,
                         AmountPaid = partialAmount,
                         PaymentDate = invoice.InvoiceDate.AddMinutes(15),
                         PaymentMethod = PaymentMethod.Cash,
@@ -264,6 +391,7 @@ namespace DentalVision.Infrastructure.Persistence
                     var dentistUser = dentistUsers[i % dentistUsers.Count];
                     var image = new DentalImage
                     {
+                        TenantId = 2,
                         PatientId = appt.PatientId,
                         UploadedByUserId = dentistUser.Id,
                         FilePath = $"/uploads/dental_plaque_disclosed_{i + 1}.png",
@@ -278,6 +406,7 @@ namespace DentalVision.Infrastructure.Persistence
 
                     var analysis = new PlaqueAnalysis
                     {
+                        TenantId = 2,
                         ImageId = image.Id,
                         CoveragePercentage = plaqueCoverage,
                         ConfidenceScore = confidence,
@@ -299,6 +428,7 @@ namespace DentalVision.Infrastructure.Persistence
                     {
                         new PlaqueMapping
                         {
+                            TenantId = 2,
                             AnalysisId = analysis.Id,
                             ToothNumber = 11,
                             PlaqueLevel = "High",
@@ -307,6 +437,7 @@ namespace DentalVision.Infrastructure.Persistence
                         },
                         new PlaqueMapping
                         {
+                            TenantId = 2,
                             AnalysisId = analysis.Id,
                             ToothNumber = 21,
                             PlaqueLevel = "Medium",
@@ -321,6 +452,7 @@ namespace DentalVision.Infrastructure.Persistence
                     {
                         var report = new ClinicalReport
                         {
+                            TenantId = 2,
                             PatientId = appt.PatientId,
                             DentistId = appt.DentistId,
                             AnalysisId = analysis.Id,
@@ -339,29 +471,12 @@ namespace DentalVision.Infrastructure.Persistence
             // Seed global settings
             var settings = new List<ClinicSetting>
             {
-                new ClinicSetting { SettingKey = "ClinicName", SettingValue = "DentalVision Digital Care", Description = "Name of the clinic displayed in reports" },
-                new ClinicSetting { SettingKey = "PlaqueThresholdHigh", SettingValue = "35.0", Description = "Percentage above which plaque accumulation is classified high" },
-                new ClinicSetting { SettingKey = "TaxRate", SettingValue = "0.05", Description = "Default tax rate applied to billing invoices" }
+                new ClinicSetting { TenantId = 2, SettingKey = "ClinicName", SettingValue = "DentalVision Digital Care", Description = "Name of the clinic displayed in reports" },
+                new ClinicSetting { TenantId = 2, SettingKey = "PlaqueThresholdHigh", SettingValue = "35.0", Description = "Percentage above which plaque accumulation is classified high" },
+                new ClinicSetting { TenantId = 2, SettingKey = "TaxRate", SettingValue = "0.05", Description = "Default tax rate applied to billing invoices" }
             };
             context.ClinicSettings.AddRange(settings);
             context.SaveChanges();
-
-            // Seed Patient Tooth Statuses
-            if (!context.ToothStatuses.Any())
-            {
-                var allPatients = context.Patients.ToList();
-                var toothStatuses = new List<ToothStatus>();
-                foreach (var patient in allPatients)
-                {
-                    toothStatuses.Add(new ToothStatus { PatientId = patient.Id, ToothNumber = 16, Status = "Caries", Notes = "Occlusal decay." });
-                    toothStatuses.Add(new ToothStatus { PatientId = patient.Id, ToothNumber = 24, Status = "Restored", Notes = "Amalgam restoration." });
-                    toothStatuses.Add(new ToothStatus { PatientId = patient.Id, ToothNumber = 38, Status = "Missing", Notes = "Congenitally missing." });
-                    toothStatuses.Add(new ToothStatus { PatientId = patient.Id, ToothNumber = 11, Status = "Healthy", Notes = "" });
-                    toothStatuses.Add(new ToothStatus { PatientId = patient.Id, ToothNumber = 21, Status = "Healthy", Notes = "" });
-                }
-                context.ToothStatuses.AddRange(toothStatuses);
-                context.SaveChanges();
-            }
         }
     }
 

@@ -20,6 +20,9 @@ namespace DentalVision.Application.Common
             // Appointment mappings
             CreateMap<Appointment, AppointmentDto>()
                 .ForMember(dest => dest.PatientName, opt => opt.MapFrom(src => src.Patient.FirstName + " " + src.Patient.LastName))
+                .ForMember(dest => dest.PatientPhone, opt => opt.MapFrom(src => src.Patient.Phone))
+                .ForMember(dest => dest.PatientEmail, opt => opt.MapFrom(src => src.Patient.Email))
+                .ForMember(dest => dest.IsPatientProfileCompleted, opt => opt.MapFrom(src => src.Patient.IsProfileCompleted))
                 .ForMember(dest => dest.DentistName, opt => opt.MapFrom(src => src.Dentist.User.FirstName + " " + src.Dentist.User.LastName));
             CreateMap<CreateAppointmentDto, Appointment>();
 
@@ -38,7 +41,8 @@ namespace DentalVision.Application.Common
             CreateMap<DentalImage, DentalImageDto>();
             CreateMap<PlaqueAnalysis, PlaqueAnalysisDto>()
                 .ForMember(dest => dest.ApprovedByDentistName, opt => opt.MapFrom(src => src.ApprovedByDentist != null ? src.ApprovedByDentist.User.FirstName + " " + src.ApprovedByDentist.User.LastName : string.Empty))
-                .ForMember(dest => dest.Mappings, opt => opt.MapFrom(src => src.PlaqueMappings));
+                .ForMember(dest => dest.Mappings, opt => opt.MapFrom(src => src.PlaqueMappings))
+                .ForMember(dest => dest.EngineUsed, opt => opt.MapFrom(src => src.OverlayImagePath ?? "OpenCV (HSV Fallback)"));
             CreateMap<PlaqueMapping, PlaqueMappingDto>();
             CreateMap<PlaqueMappingDto, PlaqueMapping>();
 
@@ -46,6 +50,10 @@ namespace DentalVision.Application.Common
             CreateMap<ToothStatus, ToothStatusDto>();
             CreateMap<ToothStatusDto, ToothStatus>();
             CreateMap<UpdateToothStatusDto, ToothStatus>();
+
+            // Service mapping
+            CreateMap<Service, ServiceDto>();
+            CreateMap<ServiceDto, Service>();
 
             // Clinical Report mappings
             CreateMap<ClinicalReport, ClinicalReportDto>()

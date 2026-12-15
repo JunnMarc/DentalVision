@@ -23,15 +23,19 @@ namespace DentalVision.API.Controllers
         private readonly IUnitOfWork _unitOfWork;
         private readonly IImageProcessingService _imageProcessingService;
         private readonly IMapper _mapper;
+        private readonly ITenantProvider _tenantProvider;
 
-        public PlaqueController(IUnitOfWork unitOfWork, IImageProcessingService imageProcessingService, IMapper mapper)
+        public PlaqueController(IUnitOfWork unitOfWork, IImageProcessingService imageProcessingService, IMapper mapper, ITenantProvider tenantProvider)
         {
             _unitOfWork = unitOfWork;
             _imageProcessingService = imageProcessingService;
             _mapper = mapper;
+            _tenantProvider = tenantProvider;
         }
 
         [HttpPost("upload")]
+        [HttpPost("upload-and-analyze")]
+        [Authorize(Roles = "Dentist,Administrator")]
         public async Task<IActionResult> UploadImage(
             [FromForm] IFormFile file, 
             [FromForm] int patientId, 
@@ -66,6 +70,22 @@ namespace DentalVision.API.Controllers
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             int.TryParse(userIdStr, out int userId);
 
+            // Validate Plaque Analysis Quota Limit
+            var tenantId = _tenantProvider.GetTenantId();
+            if (tenantId.HasValue)
+            {
+                var tenant = await _unitOfWork.Tenants.GetByIdAsync(tenantId.Value);
+                if (tenant != null && tenant.MaxPlaqueAnalysesPerMonth > 0)
+                {
+                    var startOfMonth = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+                    var monthlyScanCount = _unitOfWork.PlaqueAnalyses.Find(p => p.CreatedAt >= startOfMonth).Count();
+                    if (monthlyScanCount >= tenant.MaxPlaqueAnalysesPerMonth)
+                    {
+                        return BadRequest(new { message = $"Monthly AI Plaque Analysis limit ({tenant.MaxPlaqueAnalysesPerMonth}) reached for your clinic's plan." });
+                    }
+                }
+            }
+
             // Create DentalImage entity
             var dentalImage = new DentalImage
             {
@@ -95,6 +115,7 @@ namespace DentalVision.API.Controllers
                 ConfidenceScore = analysisResult.ConfidenceScore,
                 Status = AnalysisStatus.PendingValidation,
                 DetectedRegions = analysisResult.DetectedRegions,
+                OverlayImagePath = analysisResult.EngineUsed,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -117,6 +138,7 @@ namespace DentalVision.API.Controllers
             {
                 imageId = dentalImage.Id,
                 filePath = dentalImage.FilePath,
+                analysisId = analysis.Id,
                 analysis = analysisDto
             });
         }
@@ -131,7 +153,7 @@ namespace DentalVision.API.Controllers
         }
 
         [HttpPost("analysis/{analysisId}/validate")]
-        [Authorize(Roles = "Dentist,Administrator")]
+        [Authorize(Roles = "Dentist")]
         public async Task<IActionResult> ValidateAnalysis(int analysisId, [FromBody] ValidateAnalysisDto request)
         {
             var analysis = _unitOfWork.PlaqueAnalyses.Find(a => a.Id == analysisId).FirstOrDefault();

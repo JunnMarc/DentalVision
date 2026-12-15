@@ -6,6 +6,7 @@ namespace DentalVision.Domain.Interfaces
 {
     public interface IUnitOfWork : IDisposable
     {
+        IRepository<Tenant> Tenants { get; }
         IRepository<User> Users { get; }
         IRepository<Dentist> Dentists { get; }
         IRepository<Receptionist> Receptionists { get; }
@@ -21,7 +22,7 @@ namespace DentalVision.Domain.Interfaces
         IRepository<AuditLog> AuditLogs { get; }
         IRepository<Notification> Notifications { get; }
         IRepository<ClinicSetting> ClinicSettings { get; }
-        IRepository<ToothStatus> ToothStatuses { get; }
+        IRepository<Service> Services { get; }
         Task<int> CompleteAsync();
     }
 }

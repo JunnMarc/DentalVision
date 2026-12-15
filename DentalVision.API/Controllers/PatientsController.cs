@@ -44,7 +44,7 @@ namespace DentalVision.API.Controllers
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = "Receptionist,Administrator")]
+        [Authorize(Roles = "Dentist,Receptionist,Administrator")]
         public async Task<IActionResult> Update(int id, [FromBody] CreatePatientDto request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -52,6 +52,46 @@ namespace DentalVision.API.Controllers
             var patient = await _patientService.UpdateAsync(id, request);
             if (patient == null) return NotFound(new { message = "Patient not found" });
 
+            return Ok(patient);
+        }
+
+        [HttpPut("{id}/complete-profile")]
+        [Authorize(Roles = "Dentist,Receptionist,Administrator,Patient")]
+        public async Task<IActionResult> CompleteProfile(int id, [FromBody] CompletePatientProfileDto request)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var patient = await _patientService.CompleteProfileAsync(id, request);
+            if (patient == null) return NotFound(new { message = "Patient not found" });
+
+            return Ok(patient);
+        }
+
+        [HttpGet("my-profile")]
+        public async Task<IActionResult> GetMyProfile()
+        {
+            var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value 
+                ?? User.FindFirst("email")?.Value;
+            
+            if (string.IsNullOrEmpty(email)) return BadRequest("User email claim not found in token");
+
+            var patient = await _patientService.GetByEmailAsync(email);
+            if (patient == null) return NotFound(new { message = "Patient profile not found for this user" });
+
+            return Ok(patient);
+        }
+
+        [HttpPost("my-profile")]
+        public async Task<IActionResult> CreateOrUpdateMyProfile([FromBody] CreatePatientDto request)
+        {
+            if (!ModelState.IsValid) return BadRequest(ModelState);
+
+            var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value 
+                ?? User.FindFirst("email")?.Value;
+
+            if (string.IsNullOrEmpty(email)) return BadRequest("User email claim not found in token");
+
+            var patient = await _patientService.CreateOrUpdateForEmailAsync(email, request);
             return Ok(patient);
         }
     }

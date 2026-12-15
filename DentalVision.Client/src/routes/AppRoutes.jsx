@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import AppLayout from '../layouts/AppLayout';
 
 import Login from '../pages/Login';
+import Home from '../pages/Home';
 import Dashboard from '../pages/Dashboard';
 import PatientList from '../pages/PatientList';
 import PatientProfile from '../pages/PatientProfile';
@@ -11,11 +12,13 @@ import AppointmentCalendar from '../pages/AppointmentCalendar';
 import Billing from '../pages/Billing';
 import UploadImage from '../pages/UploadImage';
 import PlaqueValidation from '../pages/PlaqueValidation';
+import ConsultationWorkspace from '../pages/ConsultationWorkspace';
 import ClinicalReports from '../pages/ClinicalReports';
 import Settings from '../pages/Settings';
 import AuditLogs from '../pages/AuditLogs';
 import Users from '../pages/Users';
 import ReportDetails from '../pages/ReportDetails';
+import MyProfile from '../pages/MyProfile';
 
 // Route Guard for authenticated users
 const PrivateRoute = ({ children, allowedRoles }) => {
@@ -26,6 +29,9 @@ const PrivateRoute = ({ children, allowedRoles }) => {
   }
 
   if (allowedRoles && !hasRole(allowedRoles)) {
+    if (user.role === 4 || user.role === 'Patient') {
+      return <Navigate to="/my-profile" replace />;
+    }
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -36,13 +42,14 @@ const AppRoutes = () => {
   return (
     <Routes>
       {/* Public Route */}
+      <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
 
       {/* Private Routes */}
       <Route 
         path="/dashboard" 
         element={
-          <PrivateRoute allowedRoles={['Administrator', 'Dentist', 'Dental Staff']}>
+          <PrivateRoute allowedRoles={['Administrator', 'Dentist', 'Dental Staff', 'SuperAdministrator']}>
             <Dashboard />
           </PrivateRoute>
         } 
@@ -82,8 +89,32 @@ const AppRoutes = () => {
       <Route 
         path="/plaque/upload" 
         element={
-          <PrivateRoute allowedRoles={['Dentist', 'Dental Staff']}>
+          <PrivateRoute allowedRoles={['Dentist']}>
             <UploadImage />
+          </PrivateRoute>
+        } 
+      />
+      <Route 
+        path="/consultation" 
+        element={
+          <PrivateRoute allowedRoles={['Dentist', 'Administrator']}>
+            <ConsultationWorkspace />
+          </PrivateRoute>
+        } 
+      />
+      <Route 
+        path="/consultation/:appointmentId" 
+        element={
+          <PrivateRoute allowedRoles={['Dentist', 'Administrator']}>
+            <ConsultationWorkspace />
+          </PrivateRoute>
+        } 
+      />
+      <Route 
+        path="/plaque-validation" 
+        element={
+          <PrivateRoute allowedRoles={['Dentist', 'Administrator']}>
+            <ConsultationWorkspace />
           </PrivateRoute>
         } 
       />
@@ -91,7 +122,7 @@ const AppRoutes = () => {
         path="/plaque/validate/:analysisId" 
         element={
           <PrivateRoute allowedRoles={['Dentist', 'Administrator']}>
-            <PlaqueValidation />
+            <ConsultationWorkspace />
           </PrivateRoute>
         } 
       />
@@ -106,7 +137,7 @@ const AppRoutes = () => {
       <Route 
         path="/logs" 
         element={
-          <PrivateRoute allowedRoles={['Administrator']}>
+          <PrivateRoute allowedRoles={['Administrator', 'SuperAdministrator']}>
             <AuditLogs />
           </PrivateRoute>
         } 
@@ -114,7 +145,7 @@ const AppRoutes = () => {
       <Route 
         path="/settings" 
         element={
-          <PrivateRoute allowedRoles={['Administrator']}>
+          <PrivateRoute allowedRoles={['Administrator', 'SuperAdministrator']}>
             <Settings />
           </PrivateRoute>
         } 
@@ -136,10 +167,31 @@ const AppRoutes = () => {
         } 
       />
 
+      <Route 
+        path="/my-profile" 
+        element={
+          <PrivateRoute allowedRoles={['Patient']}>
+            <MyProfile />
+          </PrivateRoute>
+        } 
+      />
+
       {/* Fallback redirection */}
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<FallbackRedirect />} />
     </Routes>
   );
+};
+
+// Dynamic fallback redirect component
+const FallbackRedirect = () => {
+  const { user } = useAuth();
+  
+  if (!user) return <Navigate to="/login" replace />;
+  
+  if (user.role === 4 || user.role === 'Patient') {
+    return <Navigate to="/my-profile" replace />;
+  }
+  return <Navigate to="/dashboard" replace />;
 };
 
 export default AppRoutes;

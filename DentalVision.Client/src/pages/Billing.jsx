@@ -1,70 +1,64 @@
 import React, { useState, useEffect } from 'react';
+import {
+  FaFileInvoiceDollar,
+  FaPlus,
+  FaSearch,
+  FaMoneyBillWave,
+  FaCheckCircle,
+  FaExclamationCircle,
+  FaEye,
+  FaFilePdf
+} from 'react-icons/fa';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { FaFileInvoice, FaPlus, FaCheckCircle, FaTrashAlt } from 'react-icons/fa';
-import { useForm, useFieldArray } from 'react-hook-form';
+import usePatients from '../hooks/usePatients';
+import PageHeader from '../components/common/PageHeader';
+import MetricCard from '../components/common/MetricCard';
+import StatusBadge from '../components/common/StatusBadge';
+import CreateInvoiceModal from '../components/billing/CreateInvoiceModal';
+import RecordPaymentModal from '../components/billing/RecordPaymentModal';
+import Modal from '../components/common/Modal';
 
-const Billing = () => {
-  const [patients, setPatients] = useState([]);
+export const Billing = () => {
+  const { hasRole } = useAuth();
+  const { patients } = usePatients();
+
   const [invoices, setInvoices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [toast, setToast] = useState(null);
+
+  // Modals
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [selectedInvoice, setSelectedInvoice] = useState(null);
-  const { hasRole } = useAuth();
+  const [selectedInvoiceForPayment, setSelectedInvoiceForPayment] = useState(null);
+  const [viewingInvoice, setViewingInvoice] = useState(null);
 
-  const { register, control, handleSubmit, reset, watch, setValue } = useForm({
-    defaultValues: {
-      patientId: "",
-      discountAmount: 0,
-      taxAmount: 0,
-      items: [{ description: "", unitPrice: 0, quantity: 1 }]
-    }
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control,
-    name: "items"
-  });
-
-  // Watch fields for automatic calculation
-  const watchedItems = watch("items");
-  const watchedDiscount = watch("discountAmount") || 0;
-  const watchedTax = watch("taxAmount") || 0;
-
-  const calculateSubtotal = () => {
-    return watchedItems.reduce((acc, curr) => {
-      const price = parseFloat(curr.unitPrice) || 0;
-      const qty = parseInt(curr.quantity) || 0;
-      return acc + (price * qty);
-    }, 0);
-  };
-
-  const subtotal = calculateSubtotal();
-  const grandTotal = subtotal - parseFloat(watchedDiscount) + parseFloat(watchedTax);
-
-  const fetchPatients = async () => {
-    try {
-      const response = await api.get('/patients');
-      setPatients(response.data);
-    } catch (error) {
-      console.error(error);
-    }
+  const showNotification = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4500);
   };
 
   const fetchInvoices = async () => {
-    // For MVP prototype list, we can retrieve all patients' invoices.
-    // Since backend filter is by patient, we can iterate or fetch a general list, 
-    // or since we seeded 50 invoices, we can query patient 1, 2, 3 and aggregate them.
-    // Let's call patient 1-5 invoices to display a rich set of data!
     try {
-      let aggregatedInvoices = [];
-      for (let pId = 1; pId <= 5; pId++) {
-        const response = await api.get(`/billing/invoices/patient/${pId}`);
-        aggregatedInvoices = [...aggregatedInvoices, ...response.data];
+      setLoading(true);
+      const res = await api.get('/billing/invoices');
+      setInvoices(res.data);
+    } catch (err) {
+      console.error("Error loading invoices:", err);
+      // Fallback: try querying per patient
+      try {
+        let aggregated = [];
+        for (let pId = 1; pId <= 5; pId++) {
+          const r = await api.get(`/billing/invoices/patient/${pId}`);
+          aggregated = [...aggregated, ...r.data];
+        }
+        setInvoices(aggregated);
+      } catch (e) {
+        console.error("Fallback invoice fetch failed:", e);
       }
-      setInvoices(aggregatedInvoices.sort((a, b) => b.id - a.id));
-    } catch (error) {
-      console.error(error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -72,259 +66,297 @@ const Billing = () => {
     fetchInvoices();
   }, []);
 
-  useEffect(() => {
-    if (showInvoiceModal) {
-      fetchPatients();
-    }
-  }, [showInvoiceModal]);
+  const totalBilled = invoices.reduce((acc, i) => acc + (i.grandTotal || 0), 0);
+  const totalBalanceDue = invoices.reduce((acc, i) => acc + (i.balanceDue || 0), 0);
+  const totalCollected = Math.max(0, totalBilled - totalBalanceDue);
 
-  const onCreateInvoiceSubmit = async (data) => {
-    try {
-      const payload = {
-        patientId: parseInt(data.patientId),
-        discountAmount: parseFloat(data.discountAmount),
-        taxAmount: parseFloat(data.taxAmount),
-        items: data.items.map(i => ({
-          description: i.description,
-          unitPrice: parseFloat(i.unitPrice),
-          quantity: parseInt(i.quantity)
-        }))
-      };
-
-      await api.post('/billing/invoices', payload);
-      setShowInvoiceModal(false);
-      reset();
-      fetchInvoices();
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  const onRecordPaymentSubmit = async (e) => {
-    e.preventDefault();
-    const form = e.target;
-    const amountPaid = parseFloat(form.amountPaid.value);
-    const paymentMethod = form.paymentMethod.value;
-    const notes = form.notes.value;
-
-    try {
-      await api.post('/billing/payments', {
-        invoiceId: selectedInvoice.id,
-        amountPaid,
-        paymentMethod,
-        notes
-      });
-      setShowPaymentModal(false);
-      fetchInvoices();
-    } catch (error) {
-      console.error(error);
-    }
-  };
+  const filteredInvoices = invoices.filter(inv => {
+    if (!searchTerm.trim()) return true;
+    const term = searchTerm.toLowerCase();
+    const idStr = `inv-00${inv.id}`.toLowerCase();
+    const name = (inv.patientName || '').toLowerCase();
+    return idStr.includes(term) || name.includes(term);
+  });
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h3 className="font-weight-bold m-0">Invoices & Payments</h3>
-        {hasRole(['Dental Staff', 'Administrator']) && (
-          <button 
-            className="btn btn-primary-clinic d-flex align-items-center gap-2"
-            onClick={() => setShowInvoiceModal(true)}
-          >
-            <FaFileInvoice /> Create Invoice
-          </button>
+    <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
+      {/* Toast Alert */}
+      {toast && (
+        <div
+          className={`alert alert-${toast.type} shadow-sm border-0 d-flex align-items-center justify-content-between position-fixed top-0 end-0 m-4`}
+          style={{ zIndex: 1100, minWidth: '320px', borderRadius: '12px' }}
+        >
+          <div className="d-flex align-items-center gap-2">
+            {toast.type === 'success' ? <FaCheckCircle /> : <FaExclamationCircle />}
+            <span className="small font-weight-bold">{toast.message}</span>
+          </div>
+          <button type="button" className="btn-close" onClick={() => setToast(null)} />
+        </div>
+      )}
+
+      {/* Page Header */}
+      <PageHeader
+        title="Billing, Invoicing & Payments"
+        subtitle="Manage clinic treatment billing, payment receipts, and patient account balances."
+        icon={FaFileInvoiceDollar}
+        actions={
+          hasRole(['Dental Staff', 'Administrator']) && (
+            <button
+              type="button"
+              className="btn btn-primary d-flex align-items-center gap-1.5 px-3.5 py-2 font-weight-bold shadow-sm"
+              onClick={() => setShowInvoiceModal(true)}
+            >
+              <FaPlus size={12} /> Issue New Invoice
+            </button>
+          )
+        }
+      />
+
+      {/* KPI Metrics */}
+      <div className="row g-3 mb-4">
+        <div className="col-md-4">
+          <MetricCard
+            title="Total Billed Revenue"
+            value={`₱${totalBilled.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+            subtitle={`${invoices.length} invoices generated`}
+            icon={FaFileInvoiceDollar}
+            variant="primary"
+          />
+        </div>
+        <div className="col-md-4">
+          <MetricCard
+            title="Total Payments Collected"
+            value={`₱${totalCollected.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+            subtitle="Verified transactions"
+            icon={FaMoneyBillWave}
+            variant="success"
+          />
+        </div>
+        <div className="col-md-4">
+          <MetricCard
+            title="Outstanding Patient Balance"
+            value={`₱${totalBalanceDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+            subtitle="Pending collections"
+            icon={FaExclamationCircle}
+            variant="warning"
+          />
+        </div>
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="card shadow-sm border-0 p-3 mb-3 bg-white" style={{ borderRadius: '16px' }}>
+        <div className="row g-2 align-items-center">
+          <div className="col-md-6 col-lg-4">
+            <div className="input-group input-group-sm">
+              <span className="input-group-text bg-light border-end-0 text-muted">
+                <FaSearch size={12} />
+              </span>
+              <input
+                type="text"
+                className="form-control border-start-0"
+                placeholder="Search by invoice ID (e.g. INV-001) or patient name..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary border-start-0"
+                  onClick={() => setSearchTerm('')}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="col-md-6 col-lg-8 text-md-end text-muted small">
+            Showing <strong>{filteredInvoices.length}</strong> invoice statement{filteredInvoices.length !== 1 ? 's' : ''}
+          </div>
+        </div>
+      </div>
+
+      {/* Invoices Table */}
+      <div className="card shadow-sm border-0 overflow-hidden bg-white" style={{ borderRadius: '16px' }}>
+        {loading ? (
+          <div className="text-center py-5">
+            <div className="spinner-border text-primary mx-auto mb-2" role="status" />
+            <div className="small text-muted">Loading billing statements...</div>
+          </div>
+        ) : filteredInvoices.length === 0 ? (
+          <div className="text-center py-5 text-muted small">
+            No matching invoice records found.
+          </div>
+        ) : (
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0 text-start" style={{ fontSize: '13.5px' }}>
+              <thead className="table-light" style={{ backgroundColor: '#F8FAFC' }}>
+                <tr>
+                  <th className="py-3 px-4">Invoice #</th>
+                  <th className="py-3">Date</th>
+                  <th className="py-3">Patient Name</th>
+                  <th className="py-3">Total Amount</th>
+                  <th className="py-3">Balance Due</th>
+                  <th className="py-3">Payment Status</th>
+                  <th className="py-3 text-end px-4">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredInvoices.map((inv) => (
+                  <tr key={inv.id} className="border-bottom">
+                    <td className="py-3 px-4 font-weight-bold text-primary">
+                      INV-00{inv.id}
+                    </td>
+                    <td className="py-3 text-muted">
+                      {new Date(inv.invoiceDate).toLocaleDateString()}
+                    </td>
+                    <td className="py-3 font-weight-bold text-dark">
+                      {inv.patientName || `Patient #${inv.patientId}`}
+                    </td>
+                    <td className="py-3 font-weight-bold">
+                      ₱{inv.grandTotal?.toFixed(2)}
+                    </td>
+                    <td className={`py-3 font-weight-bold ${inv.balanceDue > 0 ? 'text-danger' : 'text-success'}`}>
+                      ₱{inv.balanceDue?.toFixed(2)}
+                    </td>
+                    <td className="py-3">
+                      <StatusBadge type="payment" status={inv.paymentStatus} />
+                    </td>
+                    <td className="py-3 text-end px-4">
+                      <div className="d-inline-flex align-items-center gap-1.5">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary px-2.5 py-1"
+                          style={{ fontSize: '12px' }}
+                          onClick={() => setViewingInvoice(inv)}
+                          title="View Invoice Breakdown"
+                        >
+                          <FaEye className="me-1" /> View
+                        </button>
+
+                        {inv.balanceDue > 0 && hasRole(['Dental Staff', 'Administrator']) && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-success px-2.5 py-1 font-weight-bold shadow-sm"
+                            style={{ fontSize: '12px' }}
+                            onClick={() => {
+                              setSelectedInvoiceForPayment(inv);
+                              setShowPaymentModal(true);
+                            }}
+                          >
+                            <FaMoneyBillWave className="me-1" /> Pay
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {/* Invoice Grid list */}
-      <div className="clinic-card">
-        <h5 className="font-weight-bold mb-3">Billing History</h5>
-        <div className="table-responsive">
-          <table className="table table-hover table-clinic align-middle">
-            <thead>
-              <tr>
-                <th>Invoice No</th>
-                <th>Patient</th>
-                <th>Invoice Date</th>
-                <th className="text-end">Grand Total</th>
-                <th className="text-end">Balance Due</th>
-                <th className="ps-4">Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invoices.map(inv => (
-                <tr key={inv.id}>
-                  <td className="font-weight-bold">#INV-00{inv.id}</td>
-                  <td>{inv.patientName}</td>
-                  <td>{new Date(inv.invoiceDate).toLocaleDateString()}</td>
-                  <td className="text-end">₱{inv.grandTotal?.toFixed(2)}</td>
-                  <td className="text-end">₱{inv.balanceDue?.toFixed(2)}</td>
-                  <td className="ps-4">
-                    <span className={`badge ${
-                      inv.paymentStatus === 'Paid' || inv.paymentStatus === 2 ? 'badge-paid' :
-                      inv.paymentStatus === 'PartiallyPaid' || inv.paymentStatus === 1 ? 'badge-partial' : 'badge-unpaid'
-                    }`}>
-                      {inv.paymentStatus === 0 ? 'Unpaid' : inv.paymentStatus === 1 ? 'PartiallyPaid' : inv.paymentStatus === 2 ? 'Paid' : inv.paymentStatus}
-                    </span>
-                  </td>
-                  <td>
-                    {inv.balanceDue > 0 && hasRole(['Dental Staff', 'Administrator']) && (
-                      <button 
-                        onClick={() => {
-                          setSelectedInvoice(inv);
-                          setShowPaymentModal(true);
-                        }}
-                        className="btn btn-xs btn-outline-success py-1"
-                        style={{ fontSize: 11 }}
-                      >
-                        Record Payment
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
       {/* Create Invoice Modal */}
-      {showInvoiceModal && (
-        <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-lg modal-dialog-centered">
-            <div className="modal-content" style={{ borderRadius: '16px', overflow: 'hidden' }}>
-              <div className="modal-header bg-primary text-white border-0 py-3" style={{ backgroundColor: '#2563EB' }}>
-                <h5 className="modal-title font-weight-bold">Create Patient Invoice</h5>
-                <button type="button" className="btn-close btn-close-white" onClick={() => setShowInvoiceModal(false)}></button>
-              </div>
-              <form onSubmit={handleSubmit(onCreateInvoiceSubmit)}>
-                <div className="modal-body p-4" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                  <div className="mb-4">
-                    <label className="form-label small font-weight-bold">Select Patient</label>
-                    <select className="form-select" {...register("patientId", { required: true })}>
-                      <option value="">-- Choose Patient --</option>
-                      {patients.map(p => (
-                        <option key={p.id} value={p.id}>{p.firstName} {p.lastName}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="mb-3 d-flex justify-content-between align-items-center">
-                    <h6 className="font-weight-bold m-0">Treatment & Service Line Items</h6>
-                    <button 
-                      type="button" 
-                      onClick={() => append({ description: "", unitPrice: 0, quantity: 1 })}
-                      className="btn btn-xs btn-outline-primary d-flex align-items-center gap-1"
-                    >
-                      <FaPlus size={10} /> Add Item
-                    </button>
-                  </div>
-
-                  {fields.map((field, index) => (
-                    <div key={field.id} className="row g-2 mb-2 align-items-end">
-                      <div className="col-6">
-                        <label className="form-label small text-muted mb-1">Service Description</label>
-                        <input type="text" className="form-control" {...register(`items.${index}.description`, { required: true })} />
-                      </div>
-                      <div className="col-3">
-                        <label className="form-label small text-muted mb-1">Unit Price (₱)</label>
-                        <input type="number" step="0.01" className="form-control" {...register(`items.${index}.unitPrice`, { required: true })} />
-                      </div>
-                      <div className="col-2">
-                        <label className="form-label small text-muted mb-1">Qty</label>
-                        <input type="number" className="form-control" {...register(`items.${index}.quantity`, { required: true })} />
-                      </div>
-                      <div className="col-1 text-center">
-                        <button type="button" onClick={() => remove(index)} className="btn btn-outline-danger border-0 p-2">
-                          <FaTrashAlt />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                  <div className="row g-3 border-top pt-3 mt-3">
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Discount Amount (₱)</label>
-                      <input type="number" step="0.01" className="form-control" {...register("discountAmount")} />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Tax Amount (₱)</label>
-                      <input type="number" step="0.01" className="form-control" {...register("taxAmount")} />
-                    </div>
-                  </div>
-
-                  <div className="mt-4 p-3 bg-light rounded text-end font-weight-bold">
-                    <div className="small text-muted mb-1">Subtotal: ₱{subtotal.toFixed(2)}</div>
-                    <div className="small text-muted mb-1">Discount: -₱{parseFloat(watchedDiscount).toFixed(2)}</div>
-                    <div className="small text-muted mb-2">Tax: +₱{parseFloat(watchedTax).toFixed(2)}</div>
-                    <h5 className="m-0 text-primary font-weight-bold">Grand Total: ₱{grandTotal.toFixed(2)}</h5>
-                  </div>
-                </div>
-                <div className="modal-footer border-0 p-3 bg-light">
-                  <button type="button" className="btn btn-secondary" onClick={() => setShowInvoiceModal(false)}>Cancel</button>
-                  <button type="submit" className="btn btn-primary-clinic">Generate Bill</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
+      <CreateInvoiceModal
+        isOpen={showInvoiceModal}
+        onClose={() => setShowInvoiceModal(false)}
+        patients={patients}
+        onSuccess={() => {
+          fetchInvoices();
+          showNotification("Invoice statement successfully issued!");
+        }}
+      />
 
       {/* Record Payment Modal */}
-      {showPaymentModal && selectedInvoice && (
-        <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content" style={{ borderRadius: '16px', overflow: 'hidden' }}>
-              <div className="modal-header bg-success text-white border-0 py-3" style={{ backgroundColor: '#14B8A6' }}>
-                <h5 className="modal-title font-weight-bold">Record Payment</h5>
-                <button type="button" className="btn-close btn-close-white" onClick={() => setShowPaymentModal(false)}></button>
+      <RecordPaymentModal
+        isOpen={showPaymentModal}
+        onClose={() => {
+          setShowPaymentModal(false);
+          setSelectedInvoiceForPayment(null);
+        }}
+        invoice={selectedInvoiceForPayment}
+        onSuccess={() => {
+          fetchInvoices();
+          showNotification("Payment transaction recorded successfully!");
+        }}
+      />
+
+      {/* View Invoice Statement Modal */}
+      <Modal
+        isOpen={!!viewingInvoice}
+        onClose={() => setViewingInvoice(null)}
+        title={viewingInvoice ? `Invoice #INV-00${viewingInvoice.id}` : ''}
+        subtitle="Clinical Treatment Statement"
+        icon={FaFileInvoiceDollar}
+        size="lg"
+      >
+        {viewingInvoice && (
+          <div className="text-start">
+            <div className="d-flex justify-content-between align-items-start p-3 bg-light rounded mb-3 border">
+              <div>
+                <strong className="text-dark" style={{ fontSize: '15px' }}>{viewingInvoice.patientName}</strong>
+                <div className="small text-muted">Date: {new Date(viewingInvoice.invoiceDate).toLocaleString()}</div>
               </div>
-              <form onSubmit={onRecordPaymentSubmit}>
-                <div className="modal-body p-4">
-                  <div className="p-3 bg-light rounded mb-3 small">
-                    <div>Invoice: <strong>#INV-00{selectedInvoice.id}</strong></div>
-                    <div>Patient: <strong>{selectedInvoice.patientName}</strong></div>
-                    <div>Grand Total: <strong>₱{selectedInvoice.grandTotal?.toFixed(2)}</strong></div>
-                    <div className="text-danger">Balance Due: <strong>₱{selectedInvoice.balanceDue?.toFixed(2)}</strong></div>
-                  </div>
+              <StatusBadge type="payment" status={viewingInvoice.paymentStatus} />
+            </div>
 
-                  <div className="mb-3">
-                    <label className="form-label small font-weight-bold">Payment Amount (₱)</label>
-                    <input 
-                      type="number" 
-                      step="0.01" 
-                      name="amountPaid" 
-                      className="form-control" 
-                      max={selectedInvoice.balanceDue} 
-                      defaultValue={selectedInvoice.balanceDue} 
-                      required 
-                    />
-                  </div>
+            <div className="table-responsive mb-3 border rounded">
+              <table className="table table-sm mb-0 align-middle" style={{ fontSize: '13px' }}>
+                <thead className="table-light">
+                  <tr>
+                    <th className="p-2.5">Service Description</th>
+                    <th className="p-2.5 text-center">Qty</th>
+                    <th className="p-2.5 text-end">Price</th>
+                    <th className="p-2.5 text-end">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(viewingInvoice.items || []).map((item, idx) => (
+                    <tr key={idx}>
+                      <td className="p-2.5">{item.serviceName || item.description || `Treatment Item #${item.serviceId}`}</td>
+                      <td className="p-2.5 text-center">{item.quantity}</td>
+                      <td className="p-2.5 text-end">₱{item.unitPrice?.toFixed(2)}</td>
+                      <td className="p-2.5 text-end font-weight-bold">₱{item.lineTotal?.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-                  <div className="mb-3">
-                    <label className="form-label small font-weight-bold">Payment Method</label>
-                    <select name="paymentMethod" className="form-select" required>
-                      <option value="Card">Card</option>
-                      <option value="Cash">Cash</option>
-                      <option value="Insurance">Insurance</option>
-                      <option value="BankTransfer">Bank Transfer</option>
-                    </select>
+            <div className="row g-3">
+              <div className="col-6">
+                {viewingInvoice.notes && (
+                  <div className="p-3 bg-light rounded text-muted small">
+                    <strong>Notes:</strong> {viewingInvoice.notes}
                   </div>
-
-                  <div className="mb-3">
-                    <label className="form-label small font-weight-bold">Notes</label>
-                    <textarea name="notes" className="form-control" rows="2" placeholder="Transaction ID, check number, receipt remarks..."></textarea>
-                  </div>
+                )}
+              </div>
+              <div className="col-6 text-end">
+                <div className="small text-muted mb-1">Subtotal: <strong>₱{viewingInvoice.totalAmount?.toFixed(2)}</strong></div>
+                {viewingInvoice.discountAmount > 0 && (
+                  <div className="small text-danger mb-1">Discount: <strong>-₱{viewingInvoice.discountAmount?.toFixed(2)}</strong></div>
+                )}
+                <div className="font-weight-bold text-dark mb-1" style={{ fontSize: '16px' }}>
+                  Grand Total: <span className="text-primary">₱{viewingInvoice.grandTotal?.toFixed(2)}</span>
                 </div>
-                <div className="modal-footer border-0 p-3 bg-light">
-                  <button type="button" className="btn btn-secondary" onClick={() => setShowPaymentModal(false)}>Cancel</button>
-                  <button type="submit" className="btn btn-success" style={{ backgroundColor: '#14B8A6', borderColor: '#14B8A6' }}>Record Payment</button>
+                <div className="font-weight-bold text-danger">
+                  Balance Due: ₱{viewingInvoice.balanceDue?.toFixed(2)}
                 </div>
-              </form>
+              </div>
+            </div>
+
+            <div className="text-end mt-4 pt-3 border-top">
+              <button
+                type="button"
+                className="btn btn-outline-secondary px-3"
+                onClick={() => setViewingInvoice(null)}
+              >
+                Close
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

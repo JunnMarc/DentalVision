@@ -6,14 +6,18 @@ namespace DentalVision.Infrastructure.Persistence
     public class DentalVisionDbContext : DbContext
     {
         private readonly Microsoft.AspNetCore.Http.IHttpContextAccessor? _httpContextAccessor;
+        private readonly DentalVision.Application.Interfaces.ITenantProvider? _tenantProvider;
 
         public DentalVisionDbContext(
             DbContextOptions<DentalVisionDbContext> options,
-            Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null) : base(options)
+            Microsoft.AspNetCore.Http.IHttpContextAccessor? httpContextAccessor = null,
+            DentalVision.Application.Interfaces.ITenantProvider? tenantProvider = null) : base(options)
         {
             _httpContextAccessor = httpContextAccessor;
+            _tenantProvider = tenantProvider;
         }
 
+        public DbSet<Tenant> Tenants { get; set; } = null!;
         public DbSet<User> Users { get; set; } = null!;
         public DbSet<Dentist> Dentists { get; set; } = null!;
         public DbSet<Receptionist> Receptionists { get; set; } = null!;
@@ -29,11 +33,52 @@ namespace DentalVision.Infrastructure.Persistence
         public DbSet<AuditLog> AuditLogs { get; set; } = null!;
         public DbSet<Notification> Notifications { get; set; } = null!;
         public DbSet<ClinicSetting> ClinicSettings { get; set; } = null!;
-        public DbSet<ToothStatus> ToothStatuses { get; set; } = null!;
+        public DbSet<Service> Services { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            // Tenant Table Mapping
+            modelBuilder.Entity<Tenant>().ToTable("Tenants");
+            modelBuilder.Entity<Tenant>().HasIndex(t => t.Slug).IsUnique();
+
+            // Apply Global Tenant Query Filter
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                if (typeof(ITenantEntity).IsAssignableFrom(entityType.ClrType))
+                {
+                    var method = typeof(DentalVisionDbContext)
+                        .GetMethod(nameof(ConfigureTenantFilter), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                        ?.MakeGenericMethod(entityType.ClrType);
+                    method?.Invoke(this, new object[] { modelBuilder });
+                }
+            }
+
+            // Table mappings matching the ERD naming conventions exactly
+            modelBuilder.Entity<User>().ToTable("Users");
+            modelBuilder.Entity<Dentist>().ToTable("Users");
+            modelBuilder.Entity<Receptionist>().ToTable("Users");
+            modelBuilder.Entity<Patient>().ToTable("Patients");
+            modelBuilder.Entity<Appointment>().ToTable("Appointments");
+            modelBuilder.Entity<Invoice>().ToTable("Invoices");
+            modelBuilder.Entity<InvoiceItem>().ToTable("Invoice_items");
+            modelBuilder.Entity<Payment>().ToTable("Payments");
+            modelBuilder.Entity<ClinicSetting>().ToTable("Clinic_settings");
+            modelBuilder.Entity<ClinicalReport>().ToTable("Clinical_reports");
+            modelBuilder.Entity<PlaqueAnalysis>().ToTable("Plaque_analysis");
+            modelBuilder.Entity<PlaqueMapping>().ToTable("Plaque_mappings");
+            modelBuilder.Entity<DentalImage>().ToTable("Dental_images");
+            modelBuilder.Entity<AuditLog>().ToTable("Audit_logs");
+            modelBuilder.Entity<Notification>().ToTable("Notifications");
+            modelBuilder.Entity<Service>().ToTable("Services");
+
+            // InvoiceItem -> Service relationship
+            modelBuilder.Entity<InvoiceItem>()
+                .HasOne(ii => ii.Service)
+                .WithMany(s => s.InvoiceItems)
+                .HasForeignKey(ii => ii.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             // 1:1 relation User -> Dentist
             modelBuilder.Entity<Dentist>()
@@ -109,12 +154,13 @@ namespace DentalVision.Infrastructure.Persistence
             modelBuilder.Entity<PlaqueAnalysis>().Property(pa => pa.CoveragePercentage).HasPrecision(5, 2);
             modelBuilder.Entity<PlaqueAnalysis>().Property(pa => pa.ConfidenceScore).HasPrecision(3, 2);
 
-            // Patient -> ToothStatus Cascade Delete relation
-            modelBuilder.Entity<ToothStatus>()
-                .HasOne(ts => ts.Patient)
-                .WithMany(p => p.ToothStatuses)
-                .HasForeignKey(ts => ts.PatientId)
-                .OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<Service>().Property(s => s.Price).HasPrecision(18, 2);
+
+        }
+
+        private void ConfigureTenantFilter<TEntity>(ModelBuilder modelBuilder) where TEntity : class, ITenantEntity
+        {
+            modelBuilder.Entity<TEntity>().HasQueryFilter(e => e.TenantId == (_tenantProvider != null ? _tenantProvider.GetTenantId() : 0));
         }
 
         public override int SaveChanges()
@@ -132,6 +178,20 @@ namespace DentalVision.Infrastructure.Persistence
         private void OnBeforeSaveChanges()
         {
             ChangeTracker.DetectChanges();
+
+            // Auto-assign TenantId for newly added entities
+            var currentTenantId = _tenantProvider?.GetTenantId();
+            foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    if (entry.Entity.TenantId == 0 && currentTenantId.HasValue)
+                    {
+                        entry.Entity.TenantId = currentTenantId.Value;
+                    }
+                }
+            }
+
             var auditEntries = new System.Collections.Generic.List<AuditEntry>();
 
             var httpContext = _httpContextAccessor?.HttpContext;

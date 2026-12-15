@@ -28,21 +28,48 @@ namespace DentalVision.Application.Services
             _mapper = mapper;
         }
 
+        public async Task<IEnumerable<ClinicalReportDto>> GetAllReportsAsync()
+        {
+            var reports = _unitOfWork.ClinicalReports.Find(r => true)
+                .Include(r => r.Patient)
+                .Include(r => r.PlaqueAnalysis)
+                .Include(r => r.Dentist)
+                .ThenInclude(d => d.User)
+                .OrderByDescending(r => r.ReportDate)
+                .ToList();
+            return _mapper.Map<IEnumerable<ClinicalReportDto>>(reports);
+        }
+
         public async Task<ClinicalReportDto?> GetReportByIdAsync(int id)
         {
-            var report = _unitOfWork.ClinicalReports.Find(r => r.Id == id).FirstOrDefault();
+            var report = _unitOfWork.ClinicalReports.Find(r => r.Id == id)
+                .Include(r => r.Patient)
+                .Include(r => r.PlaqueAnalysis)
+                .Include(r => r.Dentist)
+                .ThenInclude(d => d.User)
+                .FirstOrDefault();
             return _mapper.Map<ClinicalReportDto>(report);
         }
 
         public async Task<ClinicalReportDto?> GetReportByAnalysisIdAsync(int analysisId)
         {
-            var report = _unitOfWork.ClinicalReports.Find(r => r.AnalysisId == analysisId).FirstOrDefault();
+            var report = _unitOfWork.ClinicalReports.Find(r => r.AnalysisId == analysisId)
+                .Include(r => r.Patient)
+                .Include(r => r.PlaqueAnalysis)
+                .Include(r => r.Dentist)
+                .ThenInclude(d => d.User)
+                .FirstOrDefault();
             return _mapper.Map<ClinicalReportDto>(report);
         }
 
         public async Task<IEnumerable<ClinicalReportDto>> GetReportsByPatientIdAsync(int patientId)
         {
-            var reports = _unitOfWork.ClinicalReports.Find(r => r.PatientId == patientId).ToList();
+            var reports = _unitOfWork.ClinicalReports.Find(r => r.PatientId == patientId)
+                .Include(r => r.Patient)
+                .Include(r => r.PlaqueAnalysis)
+                .Include(r => r.Dentist)
+                .ThenInclude(d => d.User)
+                .ToList();
             return _mapper.Map<IEnumerable<ClinicalReportDto>>(reports);
         }
 
@@ -60,7 +87,12 @@ namespace DentalVision.Application.Services
                 throw new Exception("Dental image not found");
             }
 
-            var existingReport = _unitOfWork.ClinicalReports.Find(r => r.AnalysisId == request.AnalysisId).FirstOrDefault();
+            var existingReport = _unitOfWork.ClinicalReports.Find(r => r.AnalysisId == request.AnalysisId)
+                .Include(r => r.Patient)
+                .Include(r => r.PlaqueAnalysis)
+                .Include(r => r.Dentist)
+                .ThenInclude(d => d.User)
+                .FirstOrDefault();
             if (existingReport != null)
             {
                 // Update existing
@@ -88,7 +120,12 @@ namespace DentalVision.Application.Services
             await _unitOfWork.ClinicalReports.AddAsync(report);
             await _unitOfWork.CompleteAsync();
 
-            var created = _unitOfWork.ClinicalReports.Find(r => r.Id == report.Id).First();
+            var created = _unitOfWork.ClinicalReports.Find(r => r.Id == report.Id)
+                .Include(r => r.Patient)
+                .Include(r => r.PlaqueAnalysis)
+                .Include(r => r.Dentist)
+                .ThenInclude(d => d.User)
+                .First();
             return _mapper.Map<ClinicalReportDto>(created);
         }
 
@@ -149,7 +186,7 @@ namespace DentalVision.Application.Services
                                     col.Item().Text("PATIENT DETAILS").Bold().FontSize(9).FontColor(Colors.Grey.Darken1);
                                     col.Item().Text($"Name: {report.Patient.FirstName} {report.Patient.LastName}").Bold().FontSize(11);
                                     col.Item().Text($"Patient ID: #{report.PatientId}");
-                                    col.Item().Text($"DOB: {report.Patient.DateOfBirth.ToShortDateString()}");
+                                    col.Item().Text($"DOB: {report.Patient.DateOfBirth?.ToShortDateString() ?? "N/A"}");
                                 });
 
                                 row.RelativeItem().Column(col =>
