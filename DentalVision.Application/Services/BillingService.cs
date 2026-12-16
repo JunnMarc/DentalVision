@@ -97,6 +97,12 @@ namespace DentalVision.Application.Services
                 throw new Exception("Invoice not found");
             }
 
+            if (!Enum.IsDefined(request.PaymentMethod) || request.AmountPaid <= 0 ||
+                request.AmountPaid > invoice.BalanceDue || decimal.Round(request.AmountPaid, 2) != request.AmountPaid)
+            {
+                throw new ArgumentException("Enter a valid payment method and amount up to the current invoice balance.");
+            }
+
             var payment = _mapper.Map<Payment>(request);
             payment.PaymentDate = DateTime.UtcNow;
 
@@ -118,8 +124,14 @@ namespace DentalVision.Application.Services
                 invoice.PaymentStatus = PaymentStatus.Unpaid;
             }
 
-            _unitOfWork.Invoices.Update(invoice);
-            await _unitOfWork.CompleteAsync();
+            try
+            {
+                await _unitOfWork.CompleteAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new InvalidOperationException("The invoice balance changed. Refresh the invoice before recording payment.");
+            }
 
             return _mapper.Map<PaymentDto>(payment);
         }
