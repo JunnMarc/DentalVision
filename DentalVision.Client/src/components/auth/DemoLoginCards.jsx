@@ -10,7 +10,6 @@ export const DemoLoginCards = ({ onSelectCredentials }) => {
       password: 'SuperAdmin123!',
       icon: FaCrown,
       color: '#7C3AED',
-      bg: '#F5F3FF'
     },
     {
       role: 'Clinic Administrator',
@@ -19,7 +18,6 @@ export const DemoLoginCards = ({ onSelectCredentials }) => {
       password: 'Admin123!',
       icon: FaUserShield,
       color: '#2563EB',
-      bg: '#EFF6FF'
     },
     {
       role: 'Licensed Clinician',
@@ -28,7 +26,6 @@ export const DemoLoginCards = ({ onSelectCredentials }) => {
       password: 'Dentist123!',
       icon: FaUserMd,
       color: '#0891B2',
-      bg: '#ECFEFF'
     },
     {
       role: 'Clinic Receptionist',
@@ -37,7 +34,6 @@ export const DemoLoginCards = ({ onSelectCredentials }) => {
       password: 'Recept123!',
       icon: FaConciergeBell,
       color: '#059669',
-      bg: '#ECFDF5'
     },
     {
       role: 'Registered Patient',
@@ -46,7 +42,6 @@ export const DemoLoginCards = ({ onSelectCredentials }) => {
       password: 'Patient123!',
       icon: FaUser,
       color: '#D97706',
-      bg: '#FFFBEB'
     }
   ];
 
@@ -69,8 +64,8 @@ export const DemoLoginCards = ({ onSelectCredentials }) => {
             >
               <div className="d-flex align-items-center gap-2.5">
                 <div
-                  className="rounded-circle d-flex align-items-center justify-content-center shadow-xs"
-                  style={{ width: '32px', height: '32px', backgroundColor: account.bg, color: account.color }}
+                  className="rounded-circle d-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px', color: account.color }}
                 >
                   <Icon size={14} />
                 </div>

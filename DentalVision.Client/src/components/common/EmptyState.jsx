@@ -13,7 +13,7 @@ export const EmptyState = ({
       <div className="mb-3">
         {Icon ? (
           <div
-            className="rounded-circle d-inline-flex align-items-center justify-content-center bg-light text-muted"
+            className="d-inline-flex align-items-center justify-content-center text-muted"
             style={{ width: '64px', height: '64px' }}
           >
             <Icon size={28} />

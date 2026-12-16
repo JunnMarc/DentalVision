@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import React, { useState, useEffect } from 'react';
 import { FaFileInvoiceDollar, FaPlus, FaTrash } from 'react-icons/fa';
 import api from '../../services/api';
@@ -181,9 +182,9 @@ export const CreateInvoiceModal = ({
               <thead>
                 <tr className="text-muted small">
                   <th>Service / Treatment</th>
-                  <th style={{ width: '80px' }}>Qty</th>
-                  <th style={{ width: '120px' }}>Price (₱)</th>
-                  <th style={{ width: '120px' }}>Total (₱)</th>
+                  <th className="cell-number" style={{ width: '80px' }}>Qty</th>
+                  <th className="cell-number" style={{ width: '120px' }}>Price (₱)</th>
+                  <th className="cell-number" style={{ width: '120px' }}>Total (₱)</th>
                   <th style={{ width: '40px' }}></th>
                 </tr>
               </thead>
@@ -199,7 +200,7 @@ export const CreateInvoiceModal = ({
                       >
                         <option value="">Select Treatment...</option>
                         {services.map(s => (
-                          <option key={s.id} value={s.id}>{s.serviceName} (₱{s.price.toFixed(2)})</option>
+                          <option key={s.id} value={s.id}>{s.serviceName} ({formatCurrency(s.price)})</option>
                         ))}
                       </select>
                     </td>
@@ -207,7 +208,7 @@ export const CreateInvoiceModal = ({
                       <input
                         type="number"
                         min="1"
-                        className="form-control form-control-sm text-center"
+                        className="form-control form-control-sm text-end"
                         value={item.quantity}
                         onChange={(e) => handleQuantityChange(idx, e.target.value)}
                         required
@@ -216,13 +217,13 @@ export const CreateInvoiceModal = ({
                     <td>
                       <input
                         type="number"
-                        className="form-control form-control-sm bg-white"
+                        className="form-control form-control-sm text-end bg-white"
                         value={item.unitPrice}
                         disabled
                       />
                     </td>
-                    <td className="font-weight-bold text-dark">
-                      ₱{(item.lineTotal || 0).toFixed(2)}
+                    <td className="cell-number font-weight-bold text-dark">
+                      {formatCurrency(item.lineTotal || 0)}
                     </td>
                     <td>
                       {items.length > 1 && (
@@ -258,11 +259,11 @@ export const CreateInvoiceModal = ({
             <div className="bg-light p-3 rounded border text-start" style={{ fontSize: '13.5px' }}>
               <div className="d-flex justify-content-between mb-1.5">
                 <span className="text-muted">Subtotal:</span>
-                <span className="font-weight-bold">₱{subtotal.toFixed(2)}</span>
+                <span className="font-weight-bold">{formatCurrency(subtotal)}</span>
               </div>
               <div className="d-flex justify-content-between mb-1.5">
                 <span className="text-muted">VAT (12%):</span>
-                <span>₱{tax.toFixed(2)}</span>
+                <span>{formatCurrency(tax)}</span>
               </div>
               <div className="d-flex justify-content-between align-items-center mb-2">
                 <span className="text-muted">Discount (₱):</span>
@@ -278,7 +279,7 @@ export const CreateInvoiceModal = ({
               </div>
               <div className="d-flex justify-content-between border-top pt-2 font-weight-bold" style={{ fontSize: '15px' }}>
                 <span className="text-dark">Grand Total:</span>
-                <span className="text-primary">₱{grandTotal.toFixed(2)}</span>
+                <span className="text-primary">{formatCurrency(grandTotal)}</span>
               </div>
             </div>
           </div>

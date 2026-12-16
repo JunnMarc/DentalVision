@@ -3,11 +3,11 @@ import api from '../services/api';
 import { FaTooth, FaUndo, FaSave, FaCheck, FaExclamationTriangle } from 'react-icons/fa';
 
 const toothStatuses = [
-  { value: 'Healthy', label: 'Healthy', color: '#10B981', bg: '#E6F4EA', border: '#10B981', fill: '#ffffff', stroke: '#94A3B8' },
-  { value: 'Caries', label: 'Caries (Decayed)', color: '#EF4444', bg: '#FEE2E2', border: '#EF4444', fill: '#EF4444', stroke: '#B91C1C' },
-  { value: 'Restored', label: 'Restored (Filled)', color: '#3B82F6', bg: '#DBEAFE', border: '#3B82F6', fill: '#3B82F6', stroke: '#1D4ED8' },
-  { value: 'Missing', label: 'Missing / Extracted', color: '#64748B', bg: '#F1F5F9', border: '#64748B', fill: '#E2E8F0', stroke: '#64748B' },
-  { value: 'BridgeCrown', label: 'Bridge / Crown', color: '#F59E0B', bg: '#FEF3C7', border: '#F59E0B', fill: '#F59E0B', stroke: '#B45309' }
+  { tone: 'green', value: 'Healthy', label: 'Healthy', color: '#10B981', bg: '#E6F4EA', border: '#10B981', fill: '#ffffff', stroke: '#94A3B8' },
+  { tone: 'red', value: 'Caries', label: 'Caries (Decayed)', color: '#EF4444', bg: '#FEE2E2', border: '#EF4444', fill: '#EF4444', stroke: '#B91C1C' },
+  { tone: 'blue', value: 'Restored', label: 'Restored (Filled)', color: '#3B82F6', bg: '#DBEAFE', border: '#3B82F6', fill: '#3B82F6', stroke: '#1D4ED8' },
+  { tone: 'gray', value: 'Missing', label: 'Missing / Extracted', color: '#64748B', bg: '#F1F5F9', border: '#64748B', fill: '#E2E8F0', stroke: '#64748B' },
+  { tone: 'amber', value: 'BridgeCrown', label: 'Bridge / Crown', color: '#F59E0B', bg: '#FEF3C7', border: '#F59E0B', fill: '#F59E0B', stroke: '#B45309' }
 ];
 
 export default function OdontogramChart({ patientId }) {
@@ -161,8 +161,8 @@ export default function OdontogramChart({ patientId }) {
 
         {/* Small indicator label */}
         <span 
-          className="xsmall font-weight-bold text-white px-1 py-0.5 rounded mt-1"
-          style={{ backgroundColor: styleConfig.color, fontSize: '8px' }}
+          className={'status-text status-' + styleConfig.tone + ' mt-1'}
+          style={{ fontSize: '10px' }}
         >
           {tooth.status === 'BridgeCrown' ? 'Crown' : tooth.status}
         </span>

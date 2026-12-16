@@ -1,3 +1,6 @@
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
+import { formatCurrency } from '../utils/currency';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -103,6 +106,9 @@ export const PatientProfile = () => {
       alert("Failed to update patient profile details.");
     }
   };
+
+  const reportPages = useTablePagination(reports, id);
+  const invoicePages = useTablePagination(invoices, id);
 
   if (loading) {
     return (
@@ -219,45 +225,46 @@ export const PatientProfile = () => {
                   No clinical assessment reports on file for this patient.
                 </div>
               ) : (
-                <div className="table-responsive">
-                  <table className="table table-hover align-middle mb-0" style={{ fontSize: '13px' }}>
-                    <thead className="table-light">
-                      <tr>
-                        <th>Report ID</th>
-                        <th>Attending Clinician</th>
-                        <th>Date</th>
-                        <th>Plaque %</th>
-                        <th>Status</th>
-                        <th className="text-end">Export</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {reports.map((r) => (
-                        <tr key={r.id}>
-                          <td className="font-weight-bold text-primary">#REP-00{r.id}</td>
-                          <td>{r.dentistName}</td>
-                          <td className="text-muted">{new Date(r.reportDate).toLocaleDateString()}</td>
-                          <td className="font-weight-bold text-danger">{r.coveragePercentage?.toFixed(1) || 0}%</td>
-                          <td>
-                            <span className={`badge ${r.approvalStatus === 'Approved' ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning'} px-2 py-1`}>
-                              ● {r.approvalStatus}
-                            </span>
-                          </td>
-                          <td className="text-end">
-                            <button
-                              type="button"
-                              onClick={() => handleExportPDF(r.id)}
-                              disabled={exportingId === r.id}
-                              className="btn btn-sm btn-outline-danger px-2.5 py-1 d-inline-flex align-items-center gap-1"
-                              style={{ fontSize: '11.5px' }}
-                            >
-                              <FaFilePdf /> {exportingId === r.id ? 'Exporting...' : 'PDF'}
-                            </button>
-                          </td>
+                <div>
+                  <div className="table-responsive">
+                    <table className="table table-hover align-middle mb-0" style={{ fontSize: '13px' }}>
+                      <thead className="table-light">
+                        <tr>
+                          <th>Report ID</th>
+                          <th>Attending Clinician</th>
+                          <th>Date</th>
+                          <th className="cell-number">Plaque %</th>
+                          <th>Status</th>
+                          <th className="text-end">Export</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {reportPages.items.map((r) => (
+                          <tr key={r.id}>
+                            <td className="font-weight-bold text-primary">#REP-00{r.id}</td>
+                            <td>{r.dentistName}</td>
+                            <td className="text-muted">{new Date(r.reportDate).toLocaleDateString()}</td>
+                            <td className="cell-number">{r.coveragePercentage?.toFixed(1) || 0}%</td>
+                            <td>
+                              <StatusBadge status={r.approvalStatus} />
+                            </td>
+                            <td className="text-end">
+                              <button
+                                type="button"
+                                onClick={() => handleExportPDF(r.id)}
+                                disabled={exportingId === r.id}
+                                className="btn btn-sm btn-outline-danger px-2.5 py-1 d-inline-flex align-items-center gap-1"
+                                style={{ fontSize: '11.5px' }}
+                              >
+                                <FaFilePdf /> {exportingId === r.id ? 'Exporting...' : 'PDF'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePagination pagination={reportPages} label="clinical reports" />
                 </div>
               )}
             </div>
@@ -282,33 +289,36 @@ export const PatientProfile = () => {
               No invoices generated for this patient yet.
             </div>
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0" style={{ fontSize: '13px' }}>
-                <thead className="table-light">
-                  <tr>
-                    <th>Invoice ID</th>
-                    <th>Date</th>
-                    <th>Total Billed</th>
-                    <th>Balance Due</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invoices.map((inv) => (
-                    <tr key={inv.id}>
-                      <td className="font-weight-bold text-primary">INV-00{inv.id}</td>
-                      <td className="text-muted">{new Date(inv.invoiceDate).toLocaleDateString()}</td>
-                      <td className="font-weight-bold">₱{inv.grandTotal?.toFixed(2)}</td>
-                      <td className={`font-weight-bold ${inv.balanceDue > 0 ? 'text-danger' : 'text-success'}`}>
-                        ₱{inv.balanceDue?.toFixed(2)}
-                      </td>
-                      <td>
-                        <StatusBadge type="payment" status={inv.paymentStatus} />
-                      </td>
+            <div>
+              <div className="table-responsive">
+                <table className="table table-hover align-middle mb-0" style={{ fontSize: '13px' }}>
+                  <thead className="table-light">
+                    <tr>
+                      <th>Invoice ID</th>
+                      <th>Date</th>
+                      <th className="cell-number">Total Billed</th>
+                      <th className="cell-number">Balance Due</th>
+                      <th>Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {invoicePages.items.map((inv) => (
+                      <tr key={inv.id}>
+                        <td className="font-weight-bold text-primary">INV-00{inv.id}</td>
+                        <td className="text-muted">{new Date(inv.invoiceDate).toLocaleDateString()}</td>
+                        <td className="cell-number font-weight-bold">{formatCurrency(inv.grandTotal)}</td>
+                        <td className={`cell-number fw-semibold ${inv.balanceDue > 0 ? 'text-danger' : 'text-success'}`}>
+                          {formatCurrency(inv.balanceDue)}
+                        </td>
+                        <td>
+                          <StatusBadge type="payment" status={inv.paymentStatus} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination pagination={invoicePages} label="invoices" />
             </div>
           )}
         </div>

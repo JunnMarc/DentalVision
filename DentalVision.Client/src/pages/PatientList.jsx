@@ -1,3 +1,5 @@
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -42,6 +44,8 @@ export const PatientList = () => {
       console.error("Error registering patient:", error);
     }
   };
+
+  const pagination = useTablePagination(patients, search);
 
   return (
     <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
@@ -91,9 +95,6 @@ export const PatientList = () => {
               )}
             </div>
           </div>
-          <div className="col-md-6 col-lg-7 text-md-end text-muted small d-flex align-items-center justify-content-md-end">
-            <span>Showing <strong>{patients.length}</strong> patient record{patients.length !== 1 ? 's' : ''}</span>
-          </div>
         </div>
       </div>
 
@@ -123,12 +124,12 @@ export const PatientList = () => {
                 </tr>
               </thead>
               <tbody>
-                {patients.map(p => (
+                {pagination.items.map(p => (
                   <tr key={p.id} className="border-bottom">
                     <td className="py-3 px-4">
                       <div className="d-flex align-items-center gap-2.5">
                         <div
-                          className="rounded-circle bg-light d-flex align-items-center justify-content-center text-primary"
+                          className="d-flex align-items-center justify-content-center text-primary"
                           style={{ width: 34, height: 34 }}
                         >
                           <FaUser size={13} />
@@ -163,6 +164,7 @@ export const PatientList = () => {
             </table>
           </div>
         )}
+        {!loading && <TablePagination pagination={pagination} label="patient records" />}
       </div>
 
       {/* Registration Modal */}

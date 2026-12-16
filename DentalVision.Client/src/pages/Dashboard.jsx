@@ -1,10 +1,14 @@
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
+import StatusBadge from '../components/common/StatusBadge';
+import { formatCurrency } from '../utils/currency';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import {
   FaUserFriends,
   FaCalendarCheck,
-  FaDollarSign,
+  FaCreditCard,
   FaMicroscope,
   FaBuilding,
   FaCheckCircle,
@@ -102,6 +106,8 @@ export const Dashboard = () => {
     }
   };
 
+  const tenantPages = useTablePagination(data?.tenants || []);
+
   if (loading) {
     return (
       <div className="container-fluid p-4 text-center">
@@ -132,7 +138,7 @@ export const Dashboard = () => {
       {hasRole(['SuperAdministrator']) && (
         <>
           <div className="row g-3 mb-4">
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Total Dental Clinics"
                 value={data?.totalTenants || 0}
@@ -141,7 +147,7 @@ export const Dashboard = () => {
                 variant="primary"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Active SaaS Tenants"
                 value={data?.activeTenants || 0}
@@ -150,7 +156,7 @@ export const Dashboard = () => {
                 variant="success"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Global Users"
                 value={data?.totalUsers || 0}
@@ -159,7 +165,7 @@ export const Dashboard = () => {
                 variant="info"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="AI Plaque Scans"
                 value={data?.totalScans || 0}
@@ -176,52 +182,53 @@ export const Dashboard = () => {
               <h5 className="font-weight-bold text-dark mb-0">Registered Clinic Tenants</h5>
             </div>
             <div className="card-body p-4 pt-0">
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0 text-start" style={{ fontSize: '13.5px' }}>
-                  <thead className="table-light">
-                    <tr>
-                      <th className="py-3 px-4">Clinic Name</th>
-                      <th className="py-3">Subdomain Slug</th>
-                      <th className="py-3">Tier</th>
-                      <th className="py-3">User Limit</th>
-                      <th className="py-3">Monthly Scan Limit</th>
-                      <th className="py-3">Status</th>
-                      <th className="py-3 text-end px-4">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(data?.tenants || []).map(t => (
-                      <tr key={t.id}>
-                        <td className="py-3 px-4 font-weight-bold">{t.name}</td>
-                        <td className="py-3 text-muted">{t.slug}.dentalvision.io</td>
-                        <td className="py-3"><span className="badge bg-primary-subtle text-primary px-2">{t.subscriptionTier || 'Basic'}</span></td>
-                        <td className="py-3">{t.maxUsers} seats</td>
-                        <td className="py-3">{t.maxPlaqueAnalysesPerMonth} scans/mo</td>
-                        <td className="py-3">
-                          <span className={`badge ${t.isActive ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'}`}>
-                            {t.isActive ? 'Active' : 'Suspended'}
-                          </span>
-                        </td>
-                        <td className="py-3 text-end px-4">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary me-2"
-                            onClick={() => handleOpenConfigModal(t)}
-                          >
-                            <FaCog /> Configure
-                          </button>
-                          <button
-                            type="button"
-                            className={`btn btn-sm ${t.isActive ? 'btn-outline-danger' : 'btn-outline-success'}`}
-                            onClick={() => handleToggleTenantStatus(t.id)}
-                          >
-                            {t.isActive ? 'Suspend' : 'Activate'}
-                          </button>
-                        </td>
+              <div>
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0 text-start" style={{ fontSize: '13.5px' }}>
+                    <thead className="table-light">
+                      <tr>
+                        <th className="py-3 px-4">Clinic Name</th>
+                        <th className="py-3">Subdomain Slug</th>
+                        <th className="py-3">Tier</th>
+                        <th className="cell-number">User Limit</th>
+                        <th className="cell-number">Monthly Scan Limit</th>
+                        <th className="py-3">Status</th>
+                        <th className="py-3 text-end px-4">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {tenantPages.items.map(t => (
+                        <tr key={t.id}>
+                          <td className="py-3 px-4 font-weight-bold">{t.name}</td>
+                          <td className="py-3 text-muted">{t.slug}.dentalvision.io</td>
+                          <td className="py-3"><span className="badge bg-primary-subtle text-primary px-2">{t.subscriptionTier || 'Basic'}</span></td>
+                          <td className="cell-number">{t.maxUsers} seats</td>
+                          <td className="cell-number">{t.maxPlaqueAnalysesPerMonth} scans/mo</td>
+                          <td className="py-3">
+                            <StatusBadge status={t.isActive ? 'Active' : 'Inactive'} />
+                          </td>
+                          <td className="py-3 text-end px-4">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-secondary me-2"
+                              onClick={() => handleOpenConfigModal(t)}
+                            >
+                              <FaCog /> Configure
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${t.isActive ? 'btn-outline-danger' : 'btn-outline-success'}`}
+                              onClick={() => handleToggleTenantStatus(t.id)}
+                            >
+                              {t.isActive ? 'Suspend' : 'Activate'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination pagination={tenantPages} label="clinics" />
               </div>
             </div>
           </div>
@@ -232,7 +239,7 @@ export const Dashboard = () => {
       {hasRole(['Dentist']) && (
         <>
           <div className="row g-3 mb-4">
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Pending AI Verifications"
                 value={Array.isArray(data?.pendingValidations) ? data.pendingValidations.length : (data?.pendingValidations || 0)}
@@ -241,7 +248,7 @@ export const Dashboard = () => {
                 variant="warning"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Today's Consultations"
                 value={data?.todaysPatientsCount ?? data?.todayAppointmentsCount ?? 0}
@@ -250,7 +257,7 @@ export const Dashboard = () => {
                 variant="primary"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Completed Exams"
                 value={Array.isArray(data?.recentReports) ? data.recentReports.length : (data?.completedExamsCount || 0)}
@@ -259,7 +266,7 @@ export const Dashboard = () => {
                 variant="success"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Active Patients"
                 value={data?.totalPatients ?? (Array.isArray(data?.recentReports) ? data.recentReports.length : 0)}
@@ -287,7 +294,7 @@ export const Dashboard = () => {
       {!hasRole(['SuperAdministrator', 'Dentist']) && (
         <>
           <div className="row g-3 mb-4">
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Total Registered Patients"
                 value={data?.totalPatients || 0}
@@ -296,7 +303,7 @@ export const Dashboard = () => {
                 variant="primary"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Today's Appointments"
                 value={data?.todayAppointmentsCount || 0}
@@ -305,16 +312,16 @@ export const Dashboard = () => {
                 variant="success"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Monthly Billed Revenue"
-                value={`₱${(data?.monthlyRevenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+                value={formatCurrency((data?.monthlyRevenue || 0))}
                 subtitle="Current billing cycle"
-                icon={FaDollarSign}
+                icon={FaCreditCard}
                 variant="info"
               />
             </div>
-            <div className="col-md-3">
+            <div className="col-sm-6 col-xl-3">
               <MetricCard
                 title="Pending Booking Requests"
                 value={data?.pendingRequestsCount || 0}

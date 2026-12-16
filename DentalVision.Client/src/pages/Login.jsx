@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FiEye, FiEyeOff, FiLock, FiMail } from 'react-icons/fi';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
-import { FaClinicMedical, FaTooth } from 'react-icons/fa';
+import dentalVisionLogo from '../assets/dentalvision-logo.png';
 import DemoLoginCards from '../components/auth/DemoLoginCards';
 import Modal from '../components/common/Modal';
+import PublicHeader from '../components/common/PublicHeader';
+import './Login.css';
+
+const rememberedEmailKey = 'dentalvision.rememberedEmail';
 
 export const Login = () => {
   const [isRegister, setIsRegister] = useState(false);
   const [isRegisterClinic, setIsRegisterClinic] = useState(false);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => localStorage.getItem(rememberedEmailKey) || '');
+  const [rememberEmail, setRememberEmail] = useState(Boolean(email));
+  const [showPassword, setShowPassword] = useState(false);
+  const [showPasswordHelp, setShowPasswordHelp] = useState(false);
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -35,6 +43,7 @@ export const Login = () => {
     setLoading(false);
 
     if (result.success) {
+      if (rememberEmail) localStorage.setItem(rememberedEmailKey, email);
       const savedUser = JSON.parse(localStorage.getItem('user'));
       if (savedUser && (savedUser.role === 4 || savedUser.role === 'Patient')) {
         navigate('/my-profile');
@@ -119,230 +128,274 @@ export const Login = () => {
     }
   };
 
+  const openRegistration = (clinic) => {
+    setIsRegister(!clinic);
+    setIsRegisterClinic(clinic);
+    setAcceptedTerms(false);
+    setShowPassword(false);
+    setShowPasswordHelp(false);
+    setError('');
+    setSuccessMessage('');
+  };
+
+  const returnToSignIn = () => {
+    setIsRegister(false);
+    setIsRegisterClinic(false);
+    setError('');
+  };
+
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center py-5 bg-light animate-fade-in">
-      <div className="container" style={{ maxWidth: '1000px' }}>
-        <div className="row g-4 align-items-center justify-content-center">
-          {/* Left / Main Card: Auth Form */}
-          <div className="col-lg-7">
-            <div className="card shadow-sm border-0 p-4 p-md-5 bg-white text-start" style={{ borderRadius: '20px' }}>
-              <div className="text-center mb-4">
-                <div
-                  className="rounded-circle d-inline-flex align-items-center justify-content-center text-white mb-2 shadow-sm"
-                  style={{ width: '56px', height: '56px', background: 'linear-gradient(135deg, #2563EB 0%, #0D9488 100%)' }}
-                >
-                  <FaTooth size={26} />
-                </div>
-                <h4 className="font-weight-bold text-dark mb-1">
-                  {isRegisterClinic ? 'Register New Dental Practice' : isRegister ? 'Patient Account Registration' : 'DentalVision Cloud Portal'}
-                </h4>
-                <p className="text-muted small">
-                  {isRegisterClinic ? 'Set up a dedicated multi-tenant practice workspace.' : isRegister ? 'Create your digital patient chart & consultation profile.' : 'Sign in to access clinical charts, plaque scans, and schedules.'}
-                </p>
-              </div>
+    <div className="login-screen">
+      <PublicHeader />
+      <main className="login-page">
+        <div className="login-shell">
+          <section className="login-card" aria-labelledby="login-title">
+            <header className="login-header">
+              <img src={dentalVisionLogo} alt="DentalVision" width={108} height={71} />
+              <h1 id="login-title">
+                {isRegisterClinic ? 'Register a clinic' : isRegister ? 'Create a patient account' : 'Welcome back'}
+              </h1>
+              <p>
+                {isRegisterClinic ? 'Set up your clinic workspace.' : isRegister ? 'Create an account to access your dental records and appointments.' : 'Sign in to access your dental clinic account.'}
+              </p>
+            </header>
 
-              {error && <div className="alert alert-danger py-2 small mb-3">{error}</div>}
-              {successMessage && <div className="alert alert-success py-2 small mb-3">{successMessage}</div>}
+            {error && <div className="alert alert-danger py-2 small mb-3" role="alert">{error}</div>}
+            {successMessage && <div className="alert alert-success py-2 small mb-3" role="status">{successMessage}</div>}
 
-              {/* Login Form */}
-              {!isRegister && !isRegisterClinic && (
-                <form onSubmit={handleLoginSubmit}>
-                  <div className="mb-3">
-                    <label className="form-label small font-weight-bold">Email Address</label>
+            {!isRegister && !isRegisterClinic && (
+              <form onSubmit={handleLoginSubmit}>
+                <div className="login-field">
+                  <label htmlFor="login-email" className="form-label">Email address</label>
+                  <div className="login-input">
+                    <FiMail size={19} aria-hidden="true" />
                     <input
+                      id="login-email"
                       type="email"
-                      className="form-control py-2"
-                      placeholder="e.g. dentist1@dentalvision.com"
+                      name="email"
+                      autoComplete="username"
+                      className="form-control"
+                      placeholder="you@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </div>
-                  <div className="mb-4">
-                    <label className="form-label small font-weight-bold">Password</label>
+                </div>
+                <div className="login-field">
+                  <label htmlFor="login-password" className="form-label">Password</label>
+                  <div className="login-input login-password">
+                    <FiLock size={19} aria-hidden="true" />
                     <input
-                      type="password"
-                      className="form-control py-2"
-                      placeholder="••••••••"
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      autoComplete="current-password"
+                      className="form-control"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
                     />
+                    <button
+                      type="button"
+                      className="login-password-toggle"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <FiEyeOff size={19} aria-hidden="true" /> : <FiEye size={19} aria-hidden="true" />}
+                    </button>
                   </div>
+                </div>
+                <div className="login-options">
+                  <label className="login-remember">
+                    <input
+                      type="checkbox"
+                      checked={rememberEmail}
+                      disabled={loading}
+                      onChange={(e) => {
+                        setRememberEmail(e.target.checked);
+                        if (!e.target.checked) localStorage.removeItem(rememberedEmailKey);
+                      }}
+                    />
+                    Remember my email
+                  </label>
                   <button
-                    type="submit"
-                    disabled={loading}
-                    className="btn btn-primary w-100 py-2.5 font-weight-bold shadow-sm"
+                    type="button"
+                    className="login-text-button"
+                    aria-expanded={showPasswordHelp}
+                    aria-controls="login-password-help"
+                    onClick={() => setShowPasswordHelp(!showPasswordHelp)}
                   >
-                    {loading ? 'Authenticating...' : 'Sign In to Portal →'}
+                    Forgot password?
                   </button>
-                  <div className="text-center mt-3 pt-3 border-top">
-                    <div className="small text-muted mb-1">
-                      New patient?{' '}
-                      <button
-                        type="button"
-                        className="btn btn-link text-primary p-0 font-weight-bold text-decoration-none small"
-                        onClick={() => { setIsRegister(true); setIsRegisterClinic(false); setError(''); }}
-                      >
-                        Register Patient Account
-                      </button>
-                    </div>
-                    <div className="small text-muted">
-                      Clinic owner?{' '}
-                      <button
-                        type="button"
-                        className="btn btn-link text-secondary p-0 font-weight-bold text-decoration-none small"
-                        onClick={() => { setIsRegisterClinic(true); setIsRegister(false); setError(''); }}
-                      >
-                        Register New Clinic Practice
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              )}
+                </div>
+                <p className="login-password-help" id="login-password-help" hidden={!showPasswordHelp}>
+                  Contact your dental clinic for help recovering access to your account.
+                </p>
+                <button type="submit" disabled={loading} className="login-submit">
+                  {loading ? 'Signing in...' : 'Sign in'}
+                </button>
+                <div className="login-register">
+                  New patient?{' '}
+                  <button type="button" className="login-text-button" disabled={loading} onClick={() => openRegistration(false)}>
+                    Create an account
+                  </button>
+                </div>
+              </form>
+            )}
 
-              {/* Patient Register Form */}
-              {isRegister && (
-                <form onSubmit={handleRegisterSubmit}>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">First Name</label>
-                      <input type="text" className="form-control" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Last Name</label>
-                      <input type="text" className="form-control" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-                    </div>
+            {/* Patient Register Form */}
+            {isRegister && (
+              <form onSubmit={handleRegisterSubmit}>
+                <div className="row g-2 mb-2">
+                  <div className="col-6">
+                    <label className="form-label" htmlFor="patient-first-name">First Name</label>
+                    <input id="patient-first-name" autoComplete="given-name" type="text" className="form-control" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
                   </div>
-                  <div className="mb-2">
-                    <label className="form-label small font-weight-bold">Email Address</label>
-                    <input type="email" className="form-control" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                  <div className="col-6">
+                    <label className="form-label" htmlFor="patient-last-name">Last Name</label>
+                    <input id="patient-last-name" autoComplete="family-name" type="text" className="form-control" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
                   </div>
-                  <div className="mb-3">
-                    <label className="form-label small font-weight-bold">Password</label>
-                    <input type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                  </div>
-                  <div className="form-check mb-3">
-                    <input
-                      type="checkbox"
-                      className="form-check-input"
-                      id="termsCheck"
-                      checked={acceptedTerms}
-                      onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    />
-                    <label className="form-check-label xsmall text-muted" htmlFor="termsCheck">
-                      I agree to the <button type="button" className="btn btn-link p-0 xsmall" onClick={() => setShowTermsModal(true)}>Terms of Service</button> and <button type="button" className="btn btn-link p-0 xsmall" onClick={() => setShowPrivacyModal(true)}>Privacy Policy</button>.
-                    </label>
-                  </div>
-                  <button type="submit" disabled={loading} className="btn btn-primary w-100 py-2.5 font-weight-bold">
-                    {loading ? 'Creating Account...' : 'Complete Patient Registration →'}
+                </div>
+                <div className="mb-2">
+                  <label className="form-label" htmlFor="patient-email">Email Address</label>
+                  <input id="patient-email" autoComplete="email" type="email" className="form-control" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label" htmlFor="patient-password">Password</label>
+                  <input id="patient-password" autoComplete="new-password" type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
+                <div className="form-check mb-3">
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    id="termsCheck"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  />
+                  <label className="form-check-label xsmall text-muted" htmlFor="termsCheck">
+                    I agree to the <button type="button" className="login-text-button" onClick={() => setShowTermsModal(true)}>Terms of Service</button> and <button type="button" className="login-text-button" onClick={() => setShowPrivacyModal(true)}>Privacy Policy</button>.
+                  </label>
+                </div>
+                <button type="submit" disabled={loading} className="login-submit">
+                  {loading ? 'Creating Account...' : 'Create patient account'}
+                </button>
+                <div className="text-center mt-3">
+                  <button type="button" className="login-text-button small" onClick={returnToSignIn}>
+                    Back to sign in
                   </button>
-                  <div className="text-center mt-3">
-                    <button type="button" className="btn btn-link text-muted p-0 small" onClick={() => setIsRegister(false)}>
-                      ← Back to Sign In
-                    </button>
-                  </div>
-                </form>
-              )}
+                </div>
+              </form>
+            )}
 
-              {/* Clinic Register Form */}
-              {isRegisterClinic && (
-                <form onSubmit={handleRegisterClinicSubmit}>
-                  <div className="mb-2">
-                    <label className="form-label small font-weight-bold">Clinic Practice Name</label>
-                    <input type="text" className="form-control" placeholder="e.g. Metro Dental Specialists" value={clinicName} onChange={(e) => setClinicName(e.target.value)} required />
+            {/* Clinic Register Form */}
+            {isRegisterClinic && (
+              <form onSubmit={handleRegisterClinicSubmit}>
+                <div className="mb-2">
+                  <label className="form-label" htmlFor="clinic-name">Clinic Practice Name</label>
+                  <input id="clinic-name" autoComplete="organization" type="text" className="form-control" placeholder="e.g. Metro Dental Specialists" value={clinicName} onChange={(e) => setClinicName(e.target.value)} required />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label" htmlFor="clinic-slug">Subdomain Slug</label>
+                  <input id="clinic-slug" autoComplete="off" type="text" className="form-control" placeholder="e.g. metrodental" value={clinicSlug} onChange={(e) => setClinicSlug(e.target.value)} required />
+                </div>
+                <div className="row g-2 mb-2">
+                  <div className="col-6">
+                    <label className="form-label" htmlFor="clinic-first-name">Admin First Name</label>
+                    <input id="clinic-first-name" autoComplete="given-name" type="text" className="form-control" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
                   </div>
-                  <div className="mb-2">
-                    <label className="form-label small font-weight-bold">Subdomain Slug</label>
-                    <input type="text" className="form-control" placeholder="e.g. metrodental" value={clinicSlug} onChange={(e) => setClinicSlug(e.target.value)} required />
+                  <div className="col-6">
+                    <label className="form-label" htmlFor="clinic-last-name">Admin Last Name</label>
+                    <input id="clinic-last-name" autoComplete="family-name" type="text" className="form-control" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
                   </div>
-                  <div className="row g-2 mb-2">
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Admin First Name</label>
-                      <input type="text" className="form-control" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label small font-weight-bold">Admin Last Name</label>
-                      <input type="text" className="form-control" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-                    </div>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small font-weight-bold">Admin Email</label>
-                    <input type="email" className="form-control" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label small font-weight-bold">Admin Password</label>
-                    <input type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} required />
-                  </div>
-                  <div className="form-check mb-3">
-                    <input
-                      type="checkbox"
-                      className="form-check-input"
-                      id="clinicTermsCheck"
-                      checked={acceptedTerms}
-                      onChange={(e) => setAcceptedTerms(e.target.checked)}
-                    />
-                    <label className="form-check-label xsmall text-muted" htmlFor="clinicTermsCheck">
-                      I agree to the <button type="button" className="btn btn-link p-0 xsmall" onClick={() => setShowTermsModal(true)}>Terms of Service</button>.
-                    </label>
-                  </div>
-                  <button type="submit" disabled={loading} className="btn btn-primary w-100 py-2.5 font-weight-bold">
-                    {loading ? 'Setting up Workspace...' : 'Register Clinic Practice →'}
+                </div>
+                <div className="mb-2">
+                  <label className="form-label" htmlFor="clinic-email">Admin Email</label>
+                  <input id="clinic-email" autoComplete="email" type="email" className="form-control" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                </div>
+                <div className="mb-3">
+                  <label className="form-label" htmlFor="clinic-password">Admin Password</label>
+                  <input id="clinic-password" autoComplete="new-password" type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                </div>
+                <div className="form-check mb-3">
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    id="clinicTermsCheck"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  />
+                  <label className="form-check-label xsmall text-muted" htmlFor="clinicTermsCheck">
+                    I agree to the <button type="button" className="login-text-button" onClick={() => setShowTermsModal(true)}>Terms of Service</button>.
+                  </label>
+                </div>
+                <button type="submit" disabled={loading} className="login-submit">
+                  {loading ? 'Setting up Workspace...' : 'Register clinic'}
+                </button>
+                <div className="text-center mt-3">
+                  <button type="button" className="login-text-button small" onClick={returnToSignIn}>
+                    Back to sign in
                   </button>
-                  <div className="text-center mt-3">
-                    <button type="button" className="btn btn-link text-muted p-0 small" onClick={() => setIsRegisterClinic(false)}>
-                      ← Back to Sign In
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
+                </div>
+              </form>
+            )}
+          </section>
+
+          <div className="login-extra">
+            {!isRegister && !isRegisterClinic && (
+              <button type="button" className="login-text-button" disabled={loading} onClick={() => openRegistration(true)}>
+                Register a clinic
+              </button>
+            )}
+            <details className="login-demo">
+              <summary>Demo accounts</summary>
+              <DemoLoginCards
+                onSelectCredentials={(selectedEmail, selectedPassword) => {
+                  if (loading) return;
+                  returnToSignIn();
+                  setRememberEmail(false);
+                  setShowPassword(false);
+                  setShowPasswordHelp(false);
+                  setEmail(selectedEmail);
+                  setPassword(selectedPassword);
+                  requestAnimationFrame(() => document.getElementById('login-email')?.focus());
+                }}
+              />
+            </details>
           </div>
+        </div>
 
-          {/* Right Column: One-Click Demo Credentials */}
-          <div className="col-lg-5">
-            <DemoLoginCards
-              onSelectCredentials={(selectedEmail, selectedPassword) => {
-                setIsRegister(false);
-                setIsRegisterClinic(false);
-                setEmail(selectedEmail);
-                setPassword(selectedPassword);
-              }}
-            />
+        {/* Terms Modal */}
+        <Modal
+          isOpen={showTermsModal}
+          onClose={() => setShowTermsModal(false)}
+          title="Terms of Service"
+          subtitle="DentalVision Cloud Clinical Platform"
+          size="md"
+        >
+          <div className="small text-muted text-start" style={{ lineHeight: '1.6' }}>
+            <p>By registering on DentalVision, you agree to:</p>
+            <ul>
+              <li>Accurate patient identity and contact disclosures.</li>
+              <li>Consent to digital clinical charting and secure dental imaging storage.</li>
+              <li>Confidentiality of clinical practitioner advice and notes.</li>
+            </ul>
           </div>
-        </div>
-      </div>
+        </Modal>
 
-      {/* Terms Modal */}
-      <Modal
-        isOpen={showTermsModal}
-        onClose={() => setShowTermsModal(false)}
-        title="Terms of Service"
-        subtitle="DentalVision Cloud Clinical Platform"
-        size="md"
-      >
-        <div className="small text-muted text-start" style={{ lineHeight: '1.6' }}>
-          <p>By registering on DentalVision, you agree to:</p>
-          <ul>
-            <li>Accurate patient identity and contact disclosures.</li>
-            <li>Consent to digital clinical charting and secure dental imaging storage.</li>
-            <li>Confidentiality of clinical practitioner advice and notes.</li>
-          </ul>
-        </div>
-      </Modal>
-
-      {/* Privacy Policy Modal */}
-      <Modal
-        isOpen={showPrivacyModal}
-        onClose={() => setShowPrivacyModal(false)}
-        title="Privacy Policy & HIPAA Notice"
-        subtitle="Data Privacy Standards"
-        size="md"
-      >
-        <div className="small text-muted text-start" style={{ lineHeight: '1.6' }}>
-          <p>Dental records are protected under healthcare privacy standards. Information is encrypted at rest and in transit.</p>
-        </div>
-      </Modal>
+        {/* Privacy Policy Modal */}
+        <Modal
+          isOpen={showPrivacyModal}
+          onClose={() => setShowPrivacyModal(false)}
+          title="Privacy Policy & HIPAA Notice"
+          subtitle="Data Privacy Standards"
+          size="md"
+        >
+          <div className="small text-muted text-start" style={{ lineHeight: '1.6' }}>
+            <p>Dental records are protected under healthcare privacy standards. Information is encrypted at rest and in transit.</p>
+          </div>
+        </Modal>
+      </main>
     </div>
   );
 };

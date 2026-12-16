@@ -1,5 +1,6 @@
+import StatusBadge from './StatusBadge';
 import React, { useState, useMemo } from 'react';
-import { FaSearch, FaUser, FaCheckCircle, FaExclamationTriangle, FaTimes } from 'react-icons/fa';
+import { FaSearch, FaUser, FaTimes } from 'react-icons/fa';
 
 /**
  * Reusable Patient Search Selector
@@ -37,8 +38,8 @@ export const PatientSearchInput = ({
       >
         <div className="d-flex align-items-center gap-3">
           <div
-            className="rounded-circle d-flex align-items-center justify-content-center text-white"
-            style={{ width: '40px', height: '40px', backgroundColor: '#16A34A' }}
+            className="rounded-circle d-flex align-items-center justify-content-center text-primary"
+            style={{ width: '40px', height: '40px' }}
           >
             <FaUser size={18} />
           </div>
@@ -54,15 +55,7 @@ export const PatientSearchInput = ({
           </div>
         </div>
         <div className="d-flex align-items-center gap-2">
-          {selectedPatient.isProfileCompleted ? (
-            <span className="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-              <FaCheckCircle className="me-1" size={11} /> Profile Complete
-            </span>
-          ) : (
-            <span className="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">
-              <FaExclamationTriangle className="me-1" size={11} /> Intake Incomplete
-            </span>
-          )}
+          <StatusBadge type="profile" isProfileCompleted={selectedPatient.isProfileCompleted} />
           {onClear && (
             <button
               type="button"
@@ -146,15 +139,7 @@ export const PatientSearchInput = ({
                     </div>
                   </div>
                   <div>
-                    {p.isProfileCompleted ? (
-                      <span className="badge bg-success-subtle text-success border border-success-subtle" style={{ fontSize: '10px' }}>
-                        Complete
-                      </span>
-                    ) : (
-                      <span className="badge bg-warning-subtle text-warning border border-warning-subtle" style={{ fontSize: '10px' }}>
-                        Intake Incomplete
-                      </span>
-                    )}
+                    <StatusBadge type="profile" isProfileCompleted={p.isProfileCompleted} />
                   </div>
                 </div>
               ))

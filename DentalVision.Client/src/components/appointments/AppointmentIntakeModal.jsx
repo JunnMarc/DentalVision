@@ -1,3 +1,4 @@
+import StatusBadge from '../common/StatusBadge';
 import React, { useState, useEffect } from 'react';
 import { FaNotesMedical, FaCheck, FaExclamationTriangle, FaUserCheck } from 'react-icons/fa';
 import api from '../../services/api';
@@ -121,9 +122,7 @@ export const AppointmentIntakeModal = ({
                   Appointment: {appointment ? new Date(appointment.appointmentDate).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''} | Reason: {appointment?.reason}
                 </div>
               </div>
-              <span className={`badge ${patient?.isProfileCompleted ? 'bg-success' : 'bg-warning text-dark'}`}>
-                {patient?.isProfileCompleted ? 'Profile Complete' : 'Profile Incomplete'}
-              </span>
+              <StatusBadge type="profile" isProfileCompleted={patient?.isProfileCompleted} />
             </div>
           </div>
 

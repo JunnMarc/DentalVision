@@ -32,7 +32,7 @@ export const RecentAppointmentsList = ({ appointments = [], loading = false }) =
               >
                 <div className="d-flex align-items-center gap-3">
                   <div
-                    className="rounded-circle d-flex align-items-center justify-content-center text-primary bg-primary-subtle"
+                    className="rounded-circle d-flex align-items-center justify-content-center text-primary"
                     style={{ width: '38px', height: '38px' }}
                   >
                     <FaUser size={14} />

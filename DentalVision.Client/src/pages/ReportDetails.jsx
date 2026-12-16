@@ -1,3 +1,4 @@
+import StatusBadge from '../components/common/StatusBadge';
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../services/api';
@@ -82,14 +83,14 @@ const ReportDetails = () => {
             <h6 className="font-weight-bold text-muted small uppercase mb-2">Consultation Details</h6>
             <div className="small"><strong>Dentist:</strong> Dr. {report.dentistName}</div>
             <div className="small"><strong>Report Date:</strong> {new Date(report.reportDate).toLocaleDateString()}</div>
-            <div className="small"><strong>Status:</strong> <span className="badge bg-success">{report.approvalStatus}</span></div>
+            <div className="small"><strong>Status:</strong> <StatusBadge status={report.approvalStatus} /></div>
           </div>
         </div>
 
         {/* Main Coverage Rating Card */}
-        <div className="bg-light rounded p-4 text-center mb-4 border border-danger-subtle" style={{ borderLeft: '5px solid #EF4444' }}>
+        <div className="bg-light rounded p-4 text-start mb-4 border border-danger-subtle" style={{ borderLeft: '5px solid #EF4444' }}>
           <h6 className="text-muted small mb-1">Stained Plaque Coverage Area</h6>
-          <h2 className="display-4 font-weight-bold text-danger m-0">{report.coveragePercentage}%</h2>
+          <h2 className="card-number display-4 font-weight-bold text-danger m-0">{report.coveragePercentage}%</h2>
           <span className="xsmall text-muted d-block mt-2">
             Automated image parsing scans identify substantial staining near the gingival margins.
           </span>

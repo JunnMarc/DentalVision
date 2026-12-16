@@ -1,3 +1,4 @@
+import { formatCurrency } from '../../utils/currency';
 import React, { useState, useEffect } from 'react';
 import { FaMoneyBillWave, FaCheck } from 'react-icons/fa';
 import api from '../../services/api';
@@ -10,7 +11,7 @@ export const RecordPaymentModal = ({
   onSuccess
 }) => {
   const [amountPaid, setAmountPaid] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('Cash');
+  const [paymentMethod, setPaymentMethod] = useState('0');
   const [transactionRef, setTransactionRef] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -18,7 +19,7 @@ export const RecordPaymentModal = ({
   useEffect(() => {
     if (isOpen && invoice) {
       setAmountPaid(invoice.balanceDue ? String(invoice.balanceDue) : '0');
-      setPaymentMethod('Cash');
+      setPaymentMethod('0');
       setTransactionRef('');
       setErrorMessage('');
     }
@@ -34,7 +35,7 @@ export const RecordPaymentModal = ({
       const payload = {
         invoiceId: invoice.id,
         amountPaid: parseFloat(amountPaid),
-        paymentMethod: paymentMethod,
+        paymentMethod: Number(paymentMethod),
         transactionReference: transactionRef || null
       };
 
@@ -70,11 +71,11 @@ export const RecordPaymentModal = ({
           <div className="bg-light p-3 rounded mb-3 border text-start" style={{ fontSize: '13.5px' }}>
             <div className="d-flex justify-content-between mb-1">
               <span className="text-muted">Total Invoice Amount:</span>
-              <span className="font-weight-bold">₱{invoice.grandTotal?.toFixed(2)}</span>
+              <span className="font-weight-bold">{formatCurrency(invoice.grandTotal)}</span>
             </div>
             <div className="d-flex justify-content-between mb-1">
               <span className="text-muted">Current Balance Due:</span>
-              <span className="font-weight-bold text-danger">₱{invoice.balanceDue?.toFixed(2)}</span>
+              <span className="font-weight-bold text-danger">{formatCurrency(invoice.balanceDue)}</span>
             </div>
           </div>
 
@@ -86,11 +87,11 @@ export const RecordPaymentModal = ({
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
               >
-                <option value="Cash">Cash</option>
-                <option value="GCash">GCash / Maya (e-Wallet)</option>
-                <option value="CreditCard">Credit / Debit Card</option>
-                <option value="BankTransfer">Direct Bank Transfer</option>
-                <option value="Insurance">HMO / Dental Insurance</option>
+                <option value="0">Cash</option>
+                <option value="4">GCash / Maya (e-Wallet)</option>
+                <option value="1">Credit / Debit Card</option>
+                <option value="3">Direct Bank Transfer</option>
+                <option value="2">HMO / Dental Insurance</option>
               </select>
             </div>
 

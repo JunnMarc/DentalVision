@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { FaMicroscope, FaCheckCircle, FaExclamationTriangle, FaEye } from 'react-icons/fa';
+import { FaMicroscope } from 'react-icons/fa';
 
 export const PlaqueActivityFeed = ({ analyses = [], loading = false }) => {
   return (
@@ -9,7 +9,7 @@ export const PlaqueActivityFeed = ({ analyses = [], loading = false }) => {
         <h5 className="font-weight-bold text-dark mb-0 d-flex align-items-center gap-2">
           <FaMicroscope className="text-primary" /> AI Plaque Detection Activity
         </h5>
-        <Link to="/clinical-reports" className="btn btn-sm btn-link text-primary text-decoration-none p-0 font-weight-bold">
+        <Link to="/reports" className="btn btn-sm btn-link text-primary text-decoration-none p-0 font-weight-bold">
           All Reports →
         </Link>
       </div>
@@ -33,7 +33,7 @@ export const PlaqueActivityFeed = ({ analyses = [], loading = false }) => {
                 >
                   <div className="d-flex align-items-center gap-3">
                     <div
-                      className="rounded-circle d-flex align-items-center justify-content-center text-teal bg-light"
+                      className="rounded-circle d-flex align-items-center justify-content-center text-primary"
                       style={{ width: '38px', height: '38px', color: '#0D9488' }}
                     >
                       <FaMicroscope size={15} />
@@ -50,9 +50,7 @@ export const PlaqueActivityFeed = ({ analyses = [], loading = false }) => {
                   </div>
                   <div className="text-end">
                     {item.isApproved ? (
-                      <span className="badge bg-success-subtle text-success border border-success-subtle" style={{ fontSize: '11px' }}>
-                        <FaCheckCircle className="me-1" size={10} /> Validated
-                      </span>
+                      <span className="status-text status-green">Validated</span>
                     ) : (
                       <Link
                         to="/consultation"

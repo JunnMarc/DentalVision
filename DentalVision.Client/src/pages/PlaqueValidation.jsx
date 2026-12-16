@@ -1,3 +1,4 @@
+import { formatCurrency } from '../utils/currency';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -401,7 +402,7 @@ const PlaqueValidation = () => {
         reason += ` - Tools: ${specialTools.trim()}`;
       }
       
-      finalRecommendations += `\n\n[BillingRecommendation: ${amount} | Reason: ${reason}]`;
+      finalRecommendations += `\n\n[BillingRecommendation: ${formatCurrency(amount)} | Reason: ${reason}]`;
     }
 
     const payload = {
@@ -432,21 +433,7 @@ const PlaqueValidation = () => {
     <div>
       <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
         <h3 className="font-weight-bold m-0">Dentist Validation Panel</h3>
-        {/* {analysis && (
-          <div className="d-flex align-items-center gap-2 bg-light border rounded px-3 py-1 shadow-sm">
-            <span className="small text-muted font-weight-bold">Status:</span>
-            <span className="badge bg-success text-white">Active</span>
-            <div className="vr mx-1" style={{ height: '15px' }}></div>
-            <span className="small text-muted font-weight-bold">Segmenter:</span>
-            <span className={`badge ${
-              analysis.engineUsed?.includes("Roboflow") ? "bg-info text-dark" :
-              analysis.engineUsed?.includes("YOLO") ? "bg-primary text-white" : "bg-secondary text-white"
-            } px-2 py-1 font-weight-bold`} style={{ fontSize: '0.8rem' }}>
-              {analysis.engineUsed || "OpenCV (HSV Fallback)"}
-            </span>
-          </div>
-        )} */}
-      </div>
+              </div>
 
       {error && (
         <div className="alert alert-danger py-2 small" role="alert">
@@ -636,9 +623,9 @@ const PlaqueValidation = () => {
         {/* Right Column: Calculations & Form Values */}
         <div className="col-md-5">
           {/* Coverage Summary styled to match document screenshots */}
-          <div className="clinic-card text-center py-4 bg-white">
+          <div className="clinic-card text-start py-4 bg-white">
             <div className="text-muted small mb-2">Calculated Plaque Coverage</div>
-            <div className="display-3 font-weight-normal text-danger mb-2" style={{ color: '#EF4444', fontFamily: 'Outfit, sans-serif' }}>
+            <div className="card-number display-3 font-weight-normal text-danger mb-2" style={{ color: '#EF4444', fontFamily: 'Outfit, sans-serif' }}>
               {coveragePercentage}%
             </div>
             <div className="text-muted small">
@@ -656,7 +643,7 @@ const PlaqueValidation = () => {
                 <table className="table table-sm table-clinic align-middle small">
                   <thead>
                     <tr>
-                      <th>Tooth</th>
+                      <th className="cell-number">Tooth</th>
                       <th>Level</th>
                       <th>Region</th>
                       <th>Delete</th>
@@ -665,7 +652,7 @@ const PlaqueValidation = () => {
                   <tbody>
                     {getUniqueMappings().map(m => (
                       <tr key={m.toothNumber}>
-                        <td className="font-weight-bold">#{m.toothNumber}</td>
+                        <td className="cell-number font-weight-bold">#{m.toothNumber}</td>
                         <td>
                           <select 
                             className="form-select form-select-sm py-0"

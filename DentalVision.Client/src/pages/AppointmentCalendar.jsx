@@ -176,7 +176,7 @@ export const AppointmentCalendar = () => {
                 You have {pendingCount} patient booking request{pendingCount > 1 ? 's' : ''} awaiting clinic approval.
               </span>
             </div>
-            <span className="badge bg-warning text-dark font-weight-bold">Action Needed</span>
+            <span className="status-text status-amber">Action needed</span>
           </div>
         )}
 
@@ -205,9 +205,6 @@ export const AppointmentCalendar = () => {
               )}
             </div>
           </div>
-          <div className="col-md-6 col-lg-7 text-md-end text-muted small d-flex align-items-center justify-content-md-end">
-            <span>Showing <strong>{filteredAppointments.length}</strong> appointment{filteredAppointments.length !== 1 ? 's' : ''}</span>
-          </div>
         </div>
       </div>
 
@@ -220,6 +217,7 @@ export const AppointmentCalendar = () => {
       ) : (
         <AppointmentTable
           appointments={filteredAppointments}
+          filterKey={selectedDate + searchTerm}
           onUpdateStatus={handleUpdateStatus}
           onOpenIntakeModal={handleOpenIntakeModal}
           onNavigateToValidation={handleNavigateToValidation}

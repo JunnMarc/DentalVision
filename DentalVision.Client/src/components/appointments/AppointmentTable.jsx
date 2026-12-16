@@ -1,15 +1,19 @@
+import TablePagination from '../common/TablePagination';
+import { useTablePagination } from '../../hooks/useTablePagination';
 import React from 'react';
-import { FaUser, FaClock, FaCheck, FaExclamationTriangle, FaNotesMedical, FaStethoscope } from 'react-icons/fa';
+import { FaUser, FaClock, FaNotesMedical, FaStethoscope } from 'react-icons/fa';
 import StatusBadge from '../common/StatusBadge';
 
 export const AppointmentTable = ({
   appointments = [],
+  filterKey = '',
   onUpdateStatus,
   onOpenIntakeModal,
   onNavigateToValidation,
   isDentist = false,
   currentUserId = null
 }) => {
+  const pagination = useTablePagination(appointments, filterKey);
   if (appointments.length === 0) {
     return (
       <div className="card shadow-sm border-0 p-5 text-center bg-white" style={{ borderRadius: '16px' }}>
@@ -35,7 +39,7 @@ export const AppointmentTable = ({
             </tr>
           </thead>
           <tbody>
-            {appointments.map((appt) => (
+            {pagination.items.map((appt) => (
               <tr key={appt.id} className="border-bottom">
                 {/* Time & Status */}
                 <td className="py-3 px-4">
@@ -53,7 +57,7 @@ export const AppointmentTable = ({
                   <div className="d-flex align-items-center gap-2.5">
                     <div
                       className="rounded-circle d-flex align-items-center justify-content-center text-primary"
-                      style={{ width: '36px', height: '36px', backgroundColor: '#EFF6FF' }}
+                      style={{ width: '36px', height: '36px', flexShrink: 0 }}
                     >
                       <FaUser size={14} />
                     </div>
@@ -141,6 +145,7 @@ export const AppointmentTable = ({
           </tbody>
         </table>
       </div>
+      <TablePagination pagination={pagination} label="appointments" />
     </div>
   );
 };

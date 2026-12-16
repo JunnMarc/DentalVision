@@ -1,3 +1,5 @@
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
 import React, { useState, useEffect } from 'react';
 import { FaHistory, FaSearch, FaShieldAlt, FaDatabase } from 'react-icons/fa';
 import api from '../services/api';
@@ -34,6 +36,8 @@ export const AuditLogs = () => {
       (l.userEmail && l.userEmail.toLowerCase().includes(term));
     return matchesTab && matchesSearch;
   });
+
+  const pagination = useTablePagination(filteredLogs, activeTab + search);
 
   return (
     <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
@@ -111,34 +115,35 @@ export const AuditLogs = () => {
                   <th className="py-3">Action</th>
                   <th className="py-3">Domain Type</th>
                   <th className="py-3">Target Table</th>
-                  <th className="py-3">Record ID</th>
-                  <th className="py-3 text-end px-4">IP Address</th>
+                  <th className="cell-number">Record ID</th>
+                  <th className="py-3 px-4">IP Address</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredLogs.map(l => (
+                {pagination.items.map(l => (
                   <tr key={l.id} className="border-bottom">
                     <td className="py-3 px-4 text-muted">{new Date(l.timestamp).toLocaleString()}</td>
                     <td className="py-3 font-weight-bold text-dark">{l.userEmail || 'System Core'}</td>
                     <td className="py-3">
-                      <span className={`badge ${
-                        l.action?.startsWith('LOGIN_FAILED') || l.action?.startsWith('DELETE') ? 'bg-danger-subtle text-danger' : 
-                        l.action?.startsWith('LOGIN_SUCCESS') || l.action?.startsWith('CREATE') ? 'bg-success-subtle text-success' : 
-                        'bg-primary-subtle text-primary'
-                      } px-2.5 py-1 font-weight-bold`}>
+                      <span className={`status-text ${
+                        l.action?.startsWith('LOGIN_FAILED') || l.action?.startsWith('DELETE') ? 'status-red' :
+                        l.action?.startsWith('LOGIN_SUCCESS') || l.action?.startsWith('CREATE') ? 'status-green' :
+                        'status-blue'
+                      }`}>
                         {l.action}
                       </span>
                     </td>
                     <td className="py-3 text-muted">{l.logType || 'System'}</td>
                     <td className="py-3"><code>{l.tableName}</code></td>
-                    <td className="py-3 text-muted">{l.recordId || 'N/A'}</td>
-                    <td className="py-3 text-end px-4 text-muted">{l.ipAddress || '127.0.0.1'}</td>
+                    <td className="cell-number text-muted">{l.recordId || 'N/A'}</td>
+                    <td className="py-3 px-4 text-muted">{l.ipAddress || '127.0.0.1'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        {!loading && <TablePagination pagination={pagination} label="audit records" />}
       </div>
     </div>
   );

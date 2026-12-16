@@ -1,0 +1,232 @@
+.login-screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.login-page {
+  --login-navy: #012d94;
+  --login-blue: #0864d1;
+  --login-sky: 158 209 250;
+  --login-ink: #142752;
+  --login-muted: #465d7f;
+  --login-border: #cde0f4;
+  flex: 1;
+  padding: clamp(1rem, 4vw, 2.5rem) 1rem;
+  background: radial-gradient(ellipse at center top, #e6f6ff, #f5faff 72%);
+  color: var(--login-ink);
+}
+
+.login-shell {
+  width: min(100%, 35.5rem);
+  margin-inline: auto;
+}
+
+.login-card {
+  padding: clamp(1.5rem, 7.2vw, 2.85rem);
+  border: 1px solid var(--login-border);
+  border-radius: clamp(1.25rem, 6vw, 2.125rem);
+  background: #fff;
+  box-shadow: 0 24px 54px -22px rgba(16, 57, 120, 0.32);
+}
+
+.login-header {
+  margin-bottom: clamp(1.45rem, 5vw, 2.15rem);
+  text-align: center;
+}
+
+.login-header img {
+  margin: 0.55rem 0 1.65rem;
+}
+
+.login-header h1 {
+  margin: 0 0 0.45rem;
+  color: var(--login-ink);
+  font-size: clamp(1.75rem, 5vw, 2.15rem);
+  line-height: 1.14;
+}
+
+.login-header p {
+  margin: 0;
+  color: var(--login-muted);
+  line-height: 1.5;
+}
+
+.login-field {
+  margin-bottom: 1.15rem;
+}
+
+.login-card .form-label {
+  margin-bottom: 0.4rem;
+  color: var(--login-ink);
+  font-weight: 550;
+}
+
+.login-card .form-control {
+  min-height: 3.25rem;
+  border: 1px solid #c2daf5;
+  border-radius: 1rem;
+  background-color: #f2f9fd;
+  color: var(--login-ink);
+}
+
+.login-field .form-control {
+  min-height: 3.65rem;
+  border-radius: 1.35rem;
+}
+
+.login-card .form-control::placeholder {
+  color: #597397;
+}
+
+.login-card .form-control:focus {
+  border-color: var(--login-blue);
+  box-shadow: 0 0 0 3px rgb(var(--login-sky) / 55%);
+}
+
+.login-input {
+  position: relative;
+}
+
+.login-input > svg,
+.login-password-toggle {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--login-muted);
+}
+
+.login-input > svg {
+  inset-inline-start: 0.95rem;
+  pointer-events: none;
+}
+
+.login-input .form-control {
+  padding-inline-start: 2.9rem;
+}
+
+.login-password .form-control {
+  padding-inline-end: 3.25rem;
+}
+
+.login-password-toggle {
+  display: grid;
+  place-items: center;
+  inset-inline-end: 0.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+}
+
+.login-password-toggle:hover {
+  color: var(--login-navy);
+}
+
+.login-options,
+.login-extra {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.55rem 0.85rem;
+}
+
+.login-options {
+  align-items: center;
+  margin-bottom: 1.55rem;
+  color: var(--login-muted);
+  font-size: 0.95rem;
+}
+
+.login-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.login-remember input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--login-blue);
+}
+
+.login-text-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--login-blue);
+  font-weight: 600;
+}
+
+.login-text-button:not(:disabled):hover,
+.login-demo summary:hover {
+  color: var(--login-navy);
+  text-decoration: underline;
+}
+
+.login-password-help {
+  margin: -0.75rem 0 1.15rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.8rem;
+  background: rgb(var(--login-sky) / 25%);
+  color: var(--login-muted);
+  font-size: 0.9rem;
+}
+
+.login-submit {
+  width: 100%;
+  min-height: 3.6rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 1.35rem;
+  background: linear-gradient(106deg, var(--login-blue), var(--login-navy));
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.login-submit:not(:disabled):hover {
+  background: var(--login-navy);
+}
+
+.login-submit:disabled,
+.login-text-button:disabled {
+  opacity: 0.68;
+}
+
+.login-register {
+  margin-top: 1.65rem;
+  color: var(--login-muted);
+  text-align: center;
+}
+
+.login-extra {
+  align-items: flex-start;
+  padding: 0.85rem 0.25rem 0;
+  font-size: 0.875rem;
+}
+
+.login-demo[open] {
+  width: 100%;
+}
+
+.login-demo summary {
+  width: fit-content;
+  margin-inline-start: auto;
+  color: var(--login-blue);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.login-demo[open] summary {
+  margin-bottom: 0.6rem;
+}
+
+.login-page :is(button, summary, input[type="checkbox"]):focus-visible {
+  outline: 2px solid var(--login-blue);
+  outline-offset: 3px;
+}

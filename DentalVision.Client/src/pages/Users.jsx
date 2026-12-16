@@ -1,3 +1,6 @@
+import StatusBadge from '../components/common/StatusBadge';
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { FaUserPlus, FaUserShield, FaToggleOn, FaToggleOff, FaUsers } from 'react-icons/fa';
@@ -47,6 +50,8 @@ export const Users = () => {
     }
   };
 
+  const pagination = useTablePagination(users, '');
+
   return (
     <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
       {/* Page Header */}
@@ -89,12 +94,12 @@ export const Users = () => {
                 </tr>
               </thead>
               <tbody>
-                {users.map(u => (
+                {pagination.items.map(u => (
                   <tr key={u.id} className="border-bottom">
                     <td className="py-3 px-4">
                       <div className="d-flex align-items-center gap-2.5">
                         <div
-                          className="rounded-circle bg-light d-flex align-items-center justify-content-center text-primary"
+                          className="d-flex align-items-center justify-content-center text-primary"
                           style={{ width: 34, height: 34 }}
                         >
                           <FaUserShield size={14} />
@@ -110,9 +115,7 @@ export const Users = () => {
                     </td>
                     <td className="py-3 text-muted">{new Date(u.createdAt).toLocaleDateString()}</td>
                     <td className="py-3">
-                      <span className={`badge ${u.isActive ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-danger-subtle text-danger border border-danger-subtle'} px-2.5 py-1 font-weight-bold`}>
-                        ● {u.isActive ? 'Active' : 'Disabled'}
-                      </span>
+                      <StatusBadge status={u.isActive ? 'Active' : 'Inactive'} />
                     </td>
                     <td className="py-3 text-end px-4">
                       <button 
@@ -129,6 +132,7 @@ export const Users = () => {
             </table>
           </div>
         )}
+        {!loading && <TablePagination pagination={pagination} label="staff accounts" />}
       </div>
 
       {/* Register Staff Modal */}

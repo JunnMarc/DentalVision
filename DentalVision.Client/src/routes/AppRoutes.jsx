@@ -5,13 +5,13 @@ import AppLayout from '../layouts/AppLayout';
 
 import Login from '../pages/Login';
 import Home from '../pages/Home';
+import GuestBooking, { TrackBooking } from '../pages/GuestBooking';
 import Dashboard from '../pages/Dashboard';
 import PatientList from '../pages/PatientList';
 import PatientProfile from '../pages/PatientProfile';
 import AppointmentCalendar from '../pages/AppointmentCalendar';
 import Billing from '../pages/Billing';
 import UploadImage from '../pages/UploadImage';
-import PlaqueValidation from '../pages/PlaqueValidation';
 import ConsultationWorkspace from '../pages/ConsultationWorkspace';
 import ClinicalReports from '../pages/ClinicalReports';
 import Settings from '../pages/Settings';
@@ -35,7 +35,7 @@ const PrivateRoute = ({ children, allowedRoles }) => {
     return <Navigate to="/dashboard" replace />;
   }
 
-  return <AppLayout>{children}</AppLayout>;
+  return hasRole(['Patient']) ? children : <AppLayout>{children}</AppLayout>;
 };
 
 const AppRoutes = () => {
@@ -44,6 +44,8 @@ const AppRoutes = () => {
       {/* Public Route */}
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/book" element={<GuestBooking />} />
+      <Route path="/track-booking" element={<TrackBooking />} />
 
       {/* Private Routes */}
       <Route 

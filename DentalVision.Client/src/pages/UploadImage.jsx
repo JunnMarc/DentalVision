@@ -85,7 +85,7 @@ export const UploadImage = () => {
       <div className="container-fluid p-5 d-flex align-items-center justify-content-center min-vh-75 animate-fade-in">
         <div className="card shadow-sm border-0 p-5 text-center bg-white" style={{ borderRadius: '20px', maxWidth: '520px' }}>
           <div
-            className="rounded-circle d-inline-flex align-items-center justify-content-center text-primary bg-primary-subtle mb-3"
+            className="rounded-circle d-inline-flex align-items-center justify-content-center text-primary mb-3"
             style={{ width: '72px', height: '72px' }}
           >
             <FaMicroscope size={36} />

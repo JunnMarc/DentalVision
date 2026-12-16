@@ -1,3 +1,6 @@
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
+import { formatCurrency } from '../utils/currency';
 import React, { useState, useEffect } from 'react';
 import {
   FaFileInvoiceDollar,
@@ -78,6 +81,8 @@ export const Billing = () => {
     return idStr.includes(term) || name.includes(term);
   });
 
+  const pagination = useTablePagination(filteredInvoices, searchTerm);
+
   return (
     <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
       {/* Toast Alert */}
@@ -114,28 +119,28 @@ export const Billing = () => {
 
       {/* KPI Metrics */}
       <div className="row g-3 mb-4">
-        <div className="col-md-4">
+        <div className="col-lg-4">
           <MetricCard
             title="Total Billed Revenue"
-            value={`₱${totalBilled.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+            value={formatCurrency(totalBilled)}
             subtitle={`${invoices.length} invoices generated`}
             icon={FaFileInvoiceDollar}
             variant="primary"
           />
         </div>
-        <div className="col-md-4">
+        <div className="col-lg-4">
           <MetricCard
             title="Total Payments Collected"
-            value={`₱${totalCollected.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+            value={formatCurrency(totalCollected)}
             subtitle="Verified transactions"
             icon={FaMoneyBillWave}
             variant="success"
           />
         </div>
-        <div className="col-md-4">
+        <div className="col-lg-4">
           <MetricCard
             title="Outstanding Patient Balance"
-            value={`₱${totalBalanceDue.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+            value={formatCurrency(totalBalanceDue)}
             subtitle="Pending collections"
             icon={FaExclamationCircle}
             variant="warning"
@@ -169,9 +174,6 @@ export const Billing = () => {
               )}
             </div>
           </div>
-          <div className="col-md-6 col-lg-8 text-md-end text-muted small">
-            Showing <strong>{filteredInvoices.length}</strong> invoice statement{filteredInvoices.length !== 1 ? 's' : ''}
-          </div>
         </div>
       </div>
 
@@ -194,14 +196,14 @@ export const Billing = () => {
                   <th className="py-3 px-4">Invoice #</th>
                   <th className="py-3">Date</th>
                   <th className="py-3">Patient Name</th>
-                  <th className="py-3">Total Amount</th>
-                  <th className="py-3">Balance Due</th>
+                  <th className="cell-number">Total Amount</th>
+                  <th className="cell-number">Balance Due</th>
                   <th className="py-3">Payment Status</th>
                   <th className="py-3 text-end px-4">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredInvoices.map((inv) => (
+                {pagination.items.map((inv) => (
                   <tr key={inv.id} className="border-bottom">
                     <td className="py-3 px-4 font-weight-bold text-primary">
                       INV-00{inv.id}
@@ -212,11 +214,11 @@ export const Billing = () => {
                     <td className="py-3 font-weight-bold text-dark">
                       {inv.patientName || `Patient #${inv.patientId}`}
                     </td>
-                    <td className="py-3 font-weight-bold">
-                      ₱{inv.grandTotal?.toFixed(2)}
+                    <td className="cell-number fw-semibold">
+                      {formatCurrency(inv.grandTotal)}
                     </td>
-                    <td className={`py-3 font-weight-bold ${inv.balanceDue > 0 ? 'text-danger' : 'text-success'}`}>
-                      ₱{inv.balanceDue?.toFixed(2)}
+                    <td className={`cell-number fw-semibold ${inv.balanceDue > 0 ? 'text-danger' : 'text-success'}`}>
+                      {formatCurrency(inv.balanceDue)}
                     </td>
                     <td className="py-3">
                       <StatusBadge type="payment" status={inv.paymentStatus} />
@@ -254,6 +256,7 @@ export const Billing = () => {
             </table>
           </div>
         )}
+        {!loading && <TablePagination pagination={pagination} label="invoice records" />}
       </div>
 
       {/* Create Invoice Modal */}
@@ -305,18 +308,18 @@ export const Billing = () => {
                 <thead className="table-light">
                   <tr>
                     <th className="p-2.5">Service Description</th>
-                    <th className="p-2.5 text-center">Qty</th>
-                    <th className="p-2.5 text-end">Price</th>
-                    <th className="p-2.5 text-end">Line Total</th>
+                    <th className="cell-number">Qty</th>
+                    <th className="cell-number">Price</th>
+                    <th className="cell-number">Line Total</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(viewingInvoice.items || []).map((item, idx) => (
                     <tr key={idx}>
                       <td className="p-2.5">{item.serviceName || item.description || `Treatment Item #${item.serviceId}`}</td>
-                      <td className="p-2.5 text-center">{item.quantity}</td>
-                      <td className="p-2.5 text-end">₱{item.unitPrice?.toFixed(2)}</td>
-                      <td className="p-2.5 text-end font-weight-bold">₱{item.lineTotal?.toFixed(2)}</td>
+                      <td className="cell-number">{item.quantity}</td>
+                      <td className="cell-number">{formatCurrency(item.unitPrice)}</td>
+                      <td className="cell-number font-weight-bold">{formatCurrency(item.lineTotal)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -331,17 +334,18 @@ export const Billing = () => {
                   </div>
                 )}
               </div>
-              <div className="col-6 text-end">
-                <div className="small text-muted mb-1">Subtotal: <strong>₱{viewingInvoice.totalAmount?.toFixed(2)}</strong></div>
-                {viewingInvoice.discountAmount > 0 && (
-                  <div className="small text-danger mb-1">Discount: <strong>-₱{viewingInvoice.discountAmount?.toFixed(2)}</strong></div>
-                )}
-                <div className="font-weight-bold text-dark mb-1" style={{ fontSize: '16px' }}>
-                  Grand Total: <span className="text-primary">₱{viewingInvoice.grandTotal?.toFixed(2)}</span>
-                </div>
-                <div className="font-weight-bold text-danger">
-                  Balance Due: ₱{viewingInvoice.balanceDue?.toFixed(2)}
-                </div>
+              <div className="col-12 col-sm-6">
+                <dl className="financial-summary">
+                  <dt>Subtotal</dt><dd>{formatCurrency(viewingInvoice.totalAmount)}</dd>
+                  {viewingInvoice.discountAmount > 0 && (
+                    <><dt>Discount</dt><dd>{formatCurrency(-viewingInvoice.discountAmount)}</dd></>
+                  )}
+                  {viewingInvoice.taxAmount > 0 && (
+                    <><dt>Tax</dt><dd>{formatCurrency(viewingInvoice.taxAmount)}</dd></>
+                  )}
+                  <dt className="fw-semibold">Grand total</dt><dd className="fw-semibold">{formatCurrency(viewingInvoice.grandTotal)}</dd>
+                  <dt>Balance due</dt><dd>{formatCurrency(viewingInvoice.balanceDue)}</dd>
+                </dl>
               </div>
             </div>
 

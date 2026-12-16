@@ -1,0 +1,1211 @@
+.patient-portal {
+  --navy: #012d94;
+  --blue: #0471f0;
+  --sky: #9ed1fa;
+  --ink: #112c54;
+  --muted: #486181;
+  --line: color-mix(in srgb, var(--sky) 38%, white);
+  --wash: color-mix(in srgb, var(--sky) 16%, white);
+  --space: clamp(1rem, 2.5dvh, 1.5rem);
+  /* Leave room for two equal-width tabs and the booking button on narrow screens. */
+  --gutter: clamp(1rem, 50vw - 26rem, 6rem);
+  --motion: 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: auto;
+  scrollbar-width: none;
+  background: color-mix(in srgb, var(--sky) 9%, white);
+  color: var(--ink);
+}
+
+.patient-portal :is(button, a, summary, canvas, [tabindex]):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.patient-width {
+  margin-inline: var(--gutter);
+}
+
+.patient-bar {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
+}
+
+.patient-bar nav,
+.patient-tools,
+.patient-brand,
+.patient-account,
+.patient-signout {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.patient-bar nav {
+  min-height: 74px;
+}
+
+.patient-brand {
+  font: 700 1.375rem Outfit, sans-serif;
+  letter-spacing: -0.035em;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.patient-tools {
+  margin-inline-start: auto;
+  gap: clamp(0.5rem, 1.25vw, 1.25rem);
+}
+
+.patient-account,
+.patient-signout {
+  background: none;
+  border: 0;
+  padding: 0.35rem 0.65rem;
+  min-height: 42px;
+  border-radius: 0.625rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--navy);
+}
+
+.patient-portal .portal-icon-button {
+  color: var(--navy);
+}
+
+.patient-signout {
+  color: var(--status-red);
+}
+
+.patient-portal :is(.patient-account, .portal-icon-button, .photo-link):enabled:hover,
+.patient-tools summary:hover,
+.patient-tools details[open] summary {
+  background: var(--wash);
+  color: var(--navy);
+  border-color: transparent;
+}
+
+.patient-brand:hover,
+.patient-tools a {
+  color: var(--blue);
+}
+
+.patient-tools a:hover {
+  color: var(--navy);
+}
+
+.patient-tools .portal-notifications-panel {
+  border-color: var(--line);
+}
+
+.patient-signout:hover,
+.patient-portal .photo-link.status-red:enabled:hover {
+  color: var(--status-red);
+  background: #fff2f2;
+}
+
+.patient-portal button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.patient-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--avatar-size, 5.25rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--wash);
+  color: var(--navy);
+  font: 600 1.7rem Outfit, sans-serif;
+}
+
+.patient-avatar img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.patient-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  padding-block: var(--space);
+  min-height: 0;
+}
+
+.patient-welcome {
+  --avatar-size: clamp(4.25rem, 9dvh, 5.5rem);
+  --banner-inset: clamp(1.25rem, 2vw, 1.75rem);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--avatar-size) / 2);
+  padding: clamp(1rem, 2.5dvh, 1.5rem) var(--banner-inset);
+  background:
+    radial-gradient(circle var(--avatar-size) at calc(var(--banner-inset) + var(--avatar-size) / 2) 50%,
+      #ffffff26 calc(64% - 1px), #ffffffbd 64%, transparent calc(64% + 1px),
+      transparent calc(76% - 1px), #ffffff99 76%, transparent calc(76% + 1px),
+      transparent calc(88% - 1px), #ffffff80 88%, transparent calc(88% + 1px)),
+    linear-gradient(108deg, var(--sky), var(--line) 42%, var(--wash));
+  border-radius: 1.2rem;
+}
+
+.welcome-photo {
+  position: relative;
+  flex: none;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 0 4px white, 0 5px 16px rgb(1 45 148 / 12%);
+}
+
+.patient-portal .welcome-photo:focus-visible {
+  outline-offset: 6px;
+}
+
+.welcome-camera {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: auto -0.25rem -0.2rem auto;
+  width: 1.85rem;
+  aspect-ratio: 1;
+  border: 2px solid white;
+  border-radius: 50%;
+  color: white;
+  background: var(--blue);
+}
+
+.welcome-photo:hover .welcome-camera {
+  background: var(--navy);
+}
+
+.patient-welcome>div {
+  min-width: 0;
+}
+
+.patient-welcome h1 {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.55rem, 2.75vw, 2.15rem);
+  letter-spacing: -0.03em;
+  color: var(--navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.patient-welcome p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.94rem;
+}
+
+.patient-portal .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.62rem 1.05rem;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.patient-portal .btn-primary {
+  --bs-btn-bg: var(--blue);
+  --bs-btn-border-color: var(--blue);
+  --bs-btn-hover-bg: var(--navy);
+  --bs-btn-hover-border-color: var(--navy);
+  --bs-btn-active-bg: var(--navy);
+  --bs-btn-active-border-color: var(--navy);
+  --bs-btn-disabled-bg: var(--blue);
+  --bs-btn-disabled-border-color: var(--blue);
+}
+
+.patient-portal :is(.btn-outline-secondary, .btn-outline-primary) {
+  --bs-btn-color: var(--navy);
+  --bs-btn-border-color: var(--line);
+  --bs-btn-hover-color: var(--navy);
+  --bs-btn-hover-bg: var(--wash);
+  --bs-btn-hover-border-color: var(--sky);
+  --bs-btn-active-bg: var(--navy);
+  --bs-btn-active-border-color: var(--navy);
+  --bs-btn-disabled-color: var(--muted);
+  --bs-btn-disabled-border-color: var(--line);
+}
+
+.patient-records {
+  flex: 1;
+  min-height: 17rem;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+}
+
+.record-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.record-toolbar .btn {
+  flex: none;
+}
+
+.record-tabs,
+.profile-switch {
+  --inset: 0.25rem;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  background: var(--wash);
+  padding: var(--inset);
+  border-radius: 0.85rem;
+}
+
+.record-tabs::before,
+.profile-switch::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--inset) 50% var(--inset) var(--inset);
+  background: var(--blue);
+  border-radius: 0.6rem;
+}
+
+.record-tabs:has(:last-child[aria-selected="true"])::before,
+.profile-switch:has(:last-child[aria-pressed="true"])::before {
+  transform: translateX(100%);
+}
+
+.record-tabs button,
+.profile-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 0;
+  border-radius: 0.6rem;
+  padding: 0.65rem 1rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.record-tabs button:hover,
+.profile-switch button:hover {
+  color: var(--navy);
+}
+
+.record-tabs button[aria-selected="true"],
+.profile-switch button[aria-pressed="true"] {
+  color: white;
+}
+
+.record-short {
+  display: none;
+}
+
+.record-space {
+  --record-height: 58px;
+  flex: 1;
+  min-height: var(--record-height);
+}
+
+.record-table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: start;
+  font-size: 0.875rem;
+}
+
+.record-table :is(th, td) {
+  padding: 0 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.record-table th {
+  height: 44px;
+  background: var(--wash);
+  color: var(--navy);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+}
+
+.record-table th:first-child {
+  width: 17%;
+}
+
+.appointments th:nth-child(2) {
+  width: 14%;
+}
+
+.appointments th:nth-child(3) {
+  width: 26%;
+}
+
+.record-table :is(td, th):last-child {
+  width: 3.5rem;
+  padding: 0 0.5rem;
+}
+
+.record-table td {
+  height: var(--record-height);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.record-table td:first-child,
+.record-table td.cell-number {
+  font-weight: 600;
+}
+
+.record-table .cell-number,
+.record-details .cell-number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-table tbody tr:is(:hover, :focus-within) {
+  background: var(--wash);
+}
+
+.record-table .portal-icon-button {
+  color: var(--blue);
+}
+
+.patient-records .table-pagination {
+  min-height: 64px;
+  padding-inline: 1.25rem;
+  flex-wrap: nowrap;
+}
+
+.patient-records .table-pagination .btn {
+  padding: 0.4rem;
+  width: 36px;
+  height: 36px;
+}
+
+.record-empty {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.5rem;
+  color: var(--muted);
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.record-empty svg {
+  color: var(--blue);
+}
+
+.record-empty strong {
+  font: 600 1.25rem Outfit, sans-serif;
+  color: var(--ink);
+}
+
+.record-empty p {
+  margin: 0;
+}
+
+.patient-dialog {
+  width: min(34rem, 100% - 1.5rem);
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  border: 0;
+  border-radius: 1.1rem;
+  box-shadow: 0 18px 65px #06244a26;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  color: var(--ink);
+  overflow: auto;
+  scrollbar-width: none;
+  overflow-wrap: anywhere;
+}
+
+.patient-dialog::backdrop {
+  background: rgb(8 32 68 / 42%);
+}
+
+.patient-portal::-webkit-scrollbar,
+.patient-dialog::-webkit-scrollbar {
+  display: none;
+}
+
+.patient-dialog header,
+.patient-actions,
+.patient-identity,
+.photo-actions,
+.photo-link,
+.patient-lock,
+.patient-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.patient-dialog header {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.patient-dialog h2 {
+  color: var(--navy);
+  font-size: 1.45rem;
+  margin: 0;
+}
+
+.patient-dialog p {
+  margin: 0.65rem 0 0;
+}
+
+.patient-actions {
+  margin-top: 1.25rem;
+  justify-content: flex-end;
+}
+
+.patient-identity {
+  gap: 1.1rem;
+}
+
+.patient-identity strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.patient-identity div>span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.825rem;
+}
+
+.photo-actions {
+  margin-top: 0.25rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.photo-link {
+  background: transparent;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.42rem 0.25rem;
+  font-size: 0.825rem;
+  font-weight: 600;
+  gap: 0.35rem;
+}
+
+.photo-link:not(.status-red) {
+  color: var(--blue);
+}
+
+.photo-link svg {
+  font-size: 1rem;
+}
+
+.photo-editor {
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.photo-editor canvas {
+  width: min(15rem, 80%, 40dvh);
+  border-radius: 50%;
+  outline: 1px solid var(--line);
+  touch-action: none;
+  cursor: grab;
+}
+
+.photo-editor canvas:active {
+  cursor: grabbing;
+}
+
+.photo-editor label {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  margin: 1rem 0;
+}
+
+.photo-editor input {
+  width: 55%;
+  accent-color: var(--blue);
+}
+
+.photo-editor button {
+  margin-inline: auto;
+}
+
+.patient-lock {
+  align-items: flex-start;
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
+.patient-lock>svg {
+  flex: none;
+  color: var(--blue);
+  font-size: 1.2rem;
+}
+
+.patient-lock p {
+  color: var(--muted);
+  margin: 0.35rem 0 1rem;
+}
+
+.profile-switch {
+  margin: 1.1rem 0;
+}
+
+.profile-switch button {
+  display: block;
+  font-size: 0.825rem;
+  padding: 0.55rem;
+}
+
+.patient-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.patient-fields .wide {
+  grid-column: 1 / -1;
+}
+
+.patient-fields label {
+  font-weight: 550;
+  font-size: 0.825rem;
+}
+
+.patient-fields :is(input, select, textarea) {
+  margin-top: 0.3rem;
+  font-size: 0.925rem;
+  min-height: 40px;
+  min-width: 0;
+  border-color: #c9d9ec;
+}
+
+.patient-fields :is(input, select, textarea):hover {
+  border-color: var(--sky);
+}
+
+.patient-fields :is(input, select, textarea):focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--wash);
+}
+
+.patient-fields textarea {
+  resize: vertical;
+  scrollbar-width: none;
+}
+
+.record-details {
+  margin: 0;
+  font-size: 0.93rem;
+}
+
+.record-details>div {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  gap: 1rem;
+  padding-block: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+.record-details dt {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.record-details dd {
+  margin: 0;
+}
+
+.patient-notice {
+  position: fixed;
+  z-index: 5;
+  inset: var(--space) var(--gutter) auto auto;
+  max-width: min(27rem, 100% - 2 * var(--gutter));
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 4px 18px #0b315721;
+  font-size: 0.875rem;
+}
+
+.patient-notice>svg {
+  flex: none;
+  color: var(--status-green);
+  font-size: 1.2rem;
+}
+
+@media (max-width: 1150px) {
+  .record-table :is(th, td) {
+    padding-inline: 0.65rem;
+  }
+
+  .appointments th:nth-child(3) {
+    width: 23%;
+  }
+
+  .record-table td:nth-child(5) {
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 930px) {
+  .record-tabs .record-full {
+    display: none;
+  }
+
+  .record-tabs .record-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 840px) {
+  .patient-signout span {
+    display: none;
+  }
+
+  .patient-signout {
+    justify-content: center;
+    width: 40px;
+  }
+
+  .patient-welcome p {
+    font-size: 0.875rem;
+  }
+
+  .record-toolbar .btn {
+    padding-inline: 0.8rem;
+  }
+
+  .record-space {
+    --record-height: 84px;
+  }
+
+  .record-table,
+  .record-table tbody {
+    display: block;
+  }
+
+  .record-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .record-table tbody tr {
+    display: grid;
+    height: var(--record-height);
+    padding: 0.55rem 0.5rem 0.55rem 1rem;
+    grid-template-columns: minmax(0, 1fr) auto 2.5rem;
+    grid-template-rows: repeat(3, 1fr);
+    column-gap: 0.5rem;
+    align-items: center;
+    border-top: 1px solid var(--line);
+  }
+
+  .record-table td,
+  .record-table td:last-child {
+    height: auto;
+    padding: 0;
+    width: auto;
+    border: 0;
+    font-size: 0.8125rem;
+  }
+
+  .record-table td:nth-child(2) {
+    color: var(--muted);
+  }
+
+  .record-table td:nth-child(5) {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+  }
+
+  .record-table td:last-child {
+    grid-column: 3;
+    grid-row: 1 / -1;
+  }
+
+  .appointments td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: end;
+  }
+
+  .appointments td:nth-child(3) {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .appointments td:nth-child(4) {
+    grid-column: 1;
+    grid-row: 3;
+    color: var(--muted);
+  }
+
+  .invoices td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .invoices td.cell-number {
+    grid-column: 2;
+  }
+
+  .invoices td:nth-child(3) {
+    grid-row: 1;
+  }
+
+  .invoices td:nth-child(4) {
+    grid-row: 2;
+  }
+
+  .invoices .record-short {
+    display: inline;
+    margin-right: 0.2rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+}
+
+@media (max-width: 640px) {
+  .patient-portal {
+    --space: 1rem;
+  }
+
+  .patient-bar nav {
+    min-height: 62px;
+  }
+
+  .patient-brand {
+    font-size: 1.15rem;
+    gap: 0.35rem;
+  }
+
+  .patient-brand img {
+    width: 29px;
+    height: 29px;
+  }
+
+  .patient-tools {
+    gap: 0.15rem;
+  }
+
+  .patient-account {
+    padding: 0.25rem;
+    font-size: 0.775rem;
+    gap: 0.35rem;
+  }
+
+  .patient-bar .portal-notifications-panel {
+    position: fixed;
+    inset: 58px var(--gutter) auto auto;
+    width: min(18rem, 100% - 2 * var(--gutter));
+  }
+
+  .patient-welcome {
+    --avatar-size: 3.5rem;
+    --banner-inset: 1.15rem;
+  }
+
+  .patient-welcome h1 {
+    font-size: clamp(1.05rem, 5.3vw, 1.5rem);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .patient-welcome p {
+    font-size: 0.8125rem;
+  }
+
+  .welcome-photo .patient-avatar {
+    font-size: 1.25rem;
+  }
+
+  .welcome-camera {
+    width: 1.55rem;
+  }
+
+  .welcome-camera svg {
+    width: 14px;
+  }
+
+  .record-toolbar {
+    padding: 0.85rem;
+    gap: 0.55rem;
+  }
+
+  .record-toolbar .btn {
+    gap: 0.25rem;
+    padding-inline: 0.65rem;
+    font-size: 0.825rem;
+  }
+
+  .record-tabs {
+    flex: 1;
+  }
+
+  .record-tabs button {
+    padding: 0.62rem 0.5rem;
+    font-size: 0.825rem;
+    gap: 0.4rem;
+  }
+
+  .booking-label {
+    display: none;
+  }
+
+  .patient-records .table-pagination {
+    min-height: 56px;
+    gap: 0.25rem;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.75rem;
+  }
+
+  .patient-records .table-pagination nav {
+    gap: 0.35rem;
+  }
+
+  .patient-records .table-pagination nav span {
+    display: none;
+  }
+
+  .patient-fields {
+    gap: 0.6rem;
+  }
+
+  .patient-fields :is(input, select, textarea) {
+    padding-inline: 0.5rem;
+  }
+
+  .patient-identity {
+    gap: 0.75rem;
+  }
+
+  .patient-identity .patient-avatar {
+    width: 4.25rem;
+  }
+
+  .patient-dialog header {
+    margin-bottom: 0.55rem;
+  }
+
+  .profile-switch {
+    margin-block: 0.8rem;
+  }
+
+  .profile-switch button {
+    font-size: 0.775rem;
+    padding: 0.45rem;
+  }
+
+  .patient-actions {
+    margin-top: 1rem;
+  }
+}
+
+@media (max-width: 470px) {
+  .record-tabs svg {
+    display: none;
+  }
+
+  .record-tabs button {
+    padding-inline: 0.25rem;
+  }
+}
+
+@media (max-width: 370px) {
+  .profile-switch span {
+    display: none;
+  }
+
+  .patient-account>span:last-child {
+    display: none;
+  }
+
+  .patient-account {
+    justify-content: center;
+    width: 40px;
+  }
+
+  .patient-welcome {
+    --banner-inset: 0.9rem;
+  }
+
+  .record-table tbody tr {
+    column-gap: 0.25rem;
+    padding-inline: 0.6rem 0.25rem;
+  }
+
+  .record-table td {
+    font-size: 0.75rem;
+  }
+
+  .patient-records .table-pagination {
+    font-size: 0.7rem;
+    padding-inline: 0.55rem;
+  }
+
+  .record-toolbar {
+    padding-inline: 0.5rem;
+    gap: 0.4rem;
+  }
+
+  .record-toolbar .btn {
+    padding-inline: 0.5rem;
+  }
+
+  .record-tabs button {
+    padding-inline: 0.15rem;
+    font-size: 0.75rem;
+  }
+
+  .invoices .record-short {
+    display: block;
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1;
+  }
+
+  .record-space.invoices {
+    --record-height: 104px;
+  }
+}
+
+@media (max-height: 650px) {
+  .patient-portal {
+    --space: 0.75rem;
+  }
+
+  .patient-welcome {
+    padding-block: 0.8rem;
+  }
+
+  .patient-dialog {
+    padding-block: 0.75rem;
+  }
+
+  .patient-dialog header {
+    margin-bottom: 0.25rem;
+  }
+
+  .patient-fields {
+    gap: 0.4rem 0.65rem;
+  }
+
+  .patient-fields :is(input, select, textarea) {
+    margin-top: 0.15rem;
+    min-height: 36px;
+  }
+
+  .profile-switch {
+    margin-block: 0.5rem;
+  }
+
+  .patient-actions {
+    margin-top: 0.6rem;
+  }
+}
+
+@media (max-height: 520px) {
+  .patient-portal {
+    --space: 0.55rem;
+  }
+
+  .patient-bar nav {
+    min-height: 52px;
+  }
+
+  .patient-welcome {
+    --avatar-size: 2.4rem;
+    --banner-inset: 1rem;
+    padding-block: 0.55rem;
+  }
+
+  .welcome-photo .patient-avatar {
+    font-size: 1rem;
+  }
+
+  .welcome-camera {
+    display: none;
+  }
+
+  .patient-welcome h1 {
+    font-size: 1.05rem;
+    margin: 0;
+  }
+
+  .patient-welcome p {
+    display: none;
+  }
+
+  .patient-records {
+    min-height: 11.5rem;
+  }
+
+  .record-toolbar {
+    padding-block: 0.35rem;
+  }
+
+  .record-toolbar .btn {
+    min-height: 38px;
+    font-size: 0.8rem;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .record-tabs button {
+    padding-block: 0.45rem;
+  }
+
+  .patient-records .table-pagination {
+    min-height: 44px;
+    padding-block: 0.25rem;
+  }
+
+  .record-empty {
+    gap: 0.15rem;
+    padding-block: 0;
+  }
+
+  .record-empty strong {
+    font-size: 1rem;
+  }
+
+  .record-empty svg {
+    display: none;
+  }
+}
+
+/* Give keyboard, pointer and touch interactions the same timing. */
+@media (prefers-reduced-motion: no-preference) {
+  .patient-portal :is(button, a, summary, input, select, textarea, canvas, .welcome-camera, .record-table tbody tr) {
+    transition: var(--motion);
+    transition-property: transform, background-color, color, border-color, box-shadow, opacity;
+  }
+
+  .patient-portal :is(a, summary, button:enabled):active {
+    transform: scale(0.96);
+    transition-duration: 80ms;
+  }
+
+  .record-tabs::before,
+  .profile-switch::before {
+    transition: transform var(--motion);
+  }
+
+  .patient-portal :is(.record-table, .record-empty, .patient-fields, .record-details,
+    .patient-identity, .photo-editor, .patient-actions, .patient-notice, .patient-avatar img,
+    [role="alert"], .patient-photo [role="status"], .portal-notifications[open] .portal-notifications-panel) {
+    animation: patient-reveal var(--motion);
+  }
+
+  .patient-dialog[open] {
+    animation: patient-open var(--motion);
+  }
+
+  .patient-dialog[open]::backdrop {
+    animation: patient-fade var(--motion);
+  }
+
+  .patient-dialog[open][inert] {
+    animation: patient-close 140ms ease-in both;
+  }
+
+  .patient-dialog[open][inert]::backdrop {
+    animation: patient-dim 140ms ease-in both;
+  }
+
+  .photo-editor canvas:active {
+    box-shadow: 0 0 0 4px var(--sky);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+
+  .patient-portal :is(.btn:enabled, .portal-icon-button:enabled, .patient-account:enabled,
+    .patient-signout, .photo-link:enabled, .patient-brand, summary):hover:not(:active) {
+    transform: translateY(-1px);
+  }
+
+  .welcome-photo:hover:not(:active) {
+    transform: scale(1.045);
+  }
+}
+
+@keyframes patient-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes patient-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@keyframes patient-close {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+
+@keyframes patient-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes patient-dim {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .patient-portal *,
+  .patient-portal *::before,
+  .patient-dialog::backdrop {
+    animation: none;
+    transition: none;
+  }
+}

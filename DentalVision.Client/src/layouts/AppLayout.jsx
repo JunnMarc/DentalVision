@@ -1,26 +1,27 @@
 import React from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { 
-  FaClinicMedical, 
-  FaThLarge, 
-  FaUserFriends, 
-  FaCalendarAlt, 
-  FaFileInvoiceDollar, 
-  FaCamera, 
-  FaFileAlt, 
-  FaHistory, 
-  FaCog, 
-  FaSignOutAlt,
-  FaUser,
-  FaTooth
-} from 'react-icons/fa';
+import {
+  FiActivity, FiCalendar, FiCamera, FiChevronsLeft, FiClipboard, FiCreditCard, FiFileText,
+  FiGrid, FiLogOut, FiMenu, FiSettings, FiUsers
+} from 'react-icons/fi';
+import PortalNotifications from '../components/common/PortalNotifications';
 
 const AppLayout = ({ children }) => {
   const { user, logout, hasRole } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
+  const [collapsed, setCollapsed] = React.useState(() => sessionStorage.getItem('dentalvision.sidebarCollapsed') === 'true');
+  const [isMobile, setIsMobile] = React.useState(() => window.matchMedia('(max-width: 768px)').matches);
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const query = window.matchMedia('(max-width: 768px)');
+    const update = (event) => setIsMobile(event.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
 
   React.useEffect(() => {
     if (user?.themeColor) {
@@ -55,34 +56,50 @@ const AppLayout = ({ children }) => {
 
   const menuItems = hasRole(['SuperAdministrator'])
     ? [
-        { path: '/dashboard', label: 'SaaS Dashboard', icon: <FaThLarge />, roles: ['SuperAdministrator'] },
-        { path: '/logs', label: 'System Audit Logs', icon: <FaHistory />, roles: ['SuperAdministrator'] },
-        { path: '/settings', label: 'Platform Settings', icon: <FaCog />, roles: ['SuperAdministrator'] }
+        { path: '/dashboard', label: 'SaaS Dashboard', icon: <FiGrid />, roles: ['SuperAdministrator'] },
+        { path: '/logs', label: 'System Audit Logs', icon: <FiClipboard />, roles: ['SuperAdministrator'] },
+        { path: '/settings', label: 'Platform Settings', icon: <FiSettings />, roles: ['SuperAdministrator'] }
       ]
     : [
-        { path: '/my-profile', label: 'My Profile', icon: <FaUser />, roles: ['Patient'] },
-        { path: '/dashboard', label: 'Dashboard', icon: <FaThLarge />, roles: ['Administrator', 'Dentist', 'Dental Staff'] },
-        { path: '/consultation', label: 'Clinical Workspace', icon: <FaTooth />, roles: ['Dentist'] },
-        { path: '/patients', label: 'Patients', icon: <FaUserFriends />, roles: ['Administrator', 'Dentist', 'Dental Staff'] },
-        { path: '/appointments', label: 'Appointments', icon: <FaCalendarAlt />, roles: ['Administrator', 'Dentist', 'Dental Staff'] },
-        { path: '/billing', label: 'Billing & Payments', icon: <FaFileInvoiceDollar />, roles: ['Administrator', 'Dental Staff'] },
-        { path: '/plaque/upload', label: 'Plaque Scan Upload', icon: <FaCamera />, roles: ['Dentist'] },
-        { path: '/reports', label: 'Clinical Reports', icon: <FaFileAlt />, roles: ['Administrator', 'Dentist'] },
-        { path: '/users', label: 'Staff Accounts', icon: <FaUserFriends />, roles: ['Administrator'] },
-        { path: '/logs', label: 'Audit Logs', icon: <FaHistory />, roles: ['Administrator'] },
-        { path: '/settings', label: 'Clinic Settings', icon: <FaCog />, roles: ['Administrator'] }
+        { path: '/dashboard', label: 'Dashboard', icon: <FiGrid />, roles: ['Administrator', 'Dentist', 'Dental Staff'] },
+        { path: '/consultation', label: 'Clinical Workspace', icon: <FiActivity />, roles: ['Dentist'] },
+        { path: '/patients', label: 'Patients', icon: <FiUsers />, roles: ['Administrator', 'Dentist', 'Dental Staff'] },
+        { path: '/appointments', label: 'Appointments', icon: <FiCalendar />, roles: ['Administrator', 'Dentist', 'Dental Staff'] },
+        { path: '/billing', label: 'Billing & Payments', icon: <FiCreditCard />, roles: ['Administrator', 'Dental Staff'] },
+        { path: '/plaque/upload', label: 'Plaque Scan Upload', icon: <FiCamera />, roles: ['Dentist'] },
+        { path: '/reports', label: 'Clinical Reports', icon: <FiFileText />, roles: ['Administrator', 'Dentist'] },
+        { path: '/users', label: 'Staff Accounts', icon: <FiUsers />, roles: ['Administrator'] },
+        { path: '/logs', label: 'Audit Logs', icon: <FiClipboard />, roles: ['Administrator'] },
+        { path: '/settings', label: 'Clinic Settings', icon: <FiSettings />, roles: ['Administrator'] }
       ];
 
-  return (
-    <div className="app-container">
-      {/* Sidebar */}
-      <aside className="sidebar">
-        <Link to={user?.role === 4 || user?.role === 'Patient' ? "/my-profile" : "/dashboard"} className="sidebar-header d-flex align-items-center gap-2 text-decoration-none" style={{ cursor: 'pointer' }}>
-          <FaClinicMedical size={24} className="text-teal" style={{ color: user?.themeColor || '#14B8A6' }} />
-          <h5 className="m-0 font-weight-bold tracking-tight text-white">DentalVision</h5>
-        </Link>
+  const expanded = isMobile ? mobileOpen : !collapsed;
+  const sidebarAction = expanded ? 'Collapse sidebar' : 'Expand sidebar';
 
-        <nav className="sidebar-nav">
+  function toggleSidebar() {
+    if (isMobile) {
+      setMobileOpen(!mobileOpen);
+    } else {
+      setCollapsed(!collapsed);
+      sessionStorage.setItem('dentalvision.sidebarCollapsed', String(!collapsed));
+    }
+  }
+
+  return (
+    <div className={`app-container ${isMobile ? (mobileOpen ? '' : 'sidebar-mobile-closed') : (collapsed ? 'sidebar-collapsed' : '')}`}>
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <Link to="/dashboard" className="sidebar-brand" aria-label="DentalVision portal">
+            <img src={import.meta.env.BASE_URL + 'dentalvision-icon.png'} alt="" width={32} height={32} />
+            <span className="sidebar-label">DentalVision</span>
+          </Link>
+          <button type="button" className="portal-icon-button" title={sidebarAction} aria-label={sidebarAction}
+            aria-controls="portal-navigation" aria-expanded={expanded} onClick={toggleSidebar}>
+            {expanded ? <FiChevronsLeft size={20} aria-hidden="true" /> : <FiMenu size={20} aria-hidden="true" />}
+          </button>
+        </div>
+
+        <nav className="sidebar-nav" id="portal-navigation" aria-label="Portal modules">
           {menuItems
             .filter(item => hasRole(item.roles))
             .filter(item => {
@@ -91,51 +108,35 @@ const AppLayout = ({ children }) => {
               return true;
             })
             .map(item => (
-              <Link 
-                key={item.path}
-                to={item.path} 
-                className={`nav-item-link ${location.pathname.startsWith(item.path) ? 'active' : ''}`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </Link>
+              <NavLink key={item.path} to={item.path} className="sidebar-module" title={item.label} aria-label={item.label}
+                onClick={() => setMobileOpen(false)}>
+                <span className="sidebar-module-icon" aria-hidden="true">{item.icon}</span>
+                <span className="sidebar-label">{item.label}</span>
+              </NavLink>
             ))}
         </nav>
 
         <div className="sidebar-footer">
-          <div className="d-flex align-items-center gap-2 mb-2">
-            <div className="avatar bg-teal text-white rounded-circle d-flex align-items-center justify-content-center" style={{ width: 36, height: 36, backgroundColor: user?.themeColor || '#14B8A6', fontSize: 14 }}>
-              {user?.firstName?.[0] || 'U'}
-            </div>
-            <div className="user-info text-truncate">
-              <div className="small font-weight-bold text-dark">
-                {user?.firstName} {user?.lastName}
-              </div>
-              <div className="xsmall text-muted" style={{ fontSize: 11 }}>
-                {getRoleName()}
-              </div>
-            </div>
-          </div>
-          <button onClick={handleLogoutClick} className="btn btn-link nav-item-link text-start w-100 p-0 m-0 border-0 text-danger" style={{ fontSize: 13 }}>
-            <FaSignOutAlt />
-            <span>Sign Out</span>
+          <button type="button" onClick={handleLogoutClick} className="btn btn-link nav-item-link border-0 text-danger"
+            title="Sign out" aria-label="Sign out">
+            <FiLogOut size={17} aria-hidden="true" />
+            <span className="sidebar-label">Sign out</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Panel */}
       <main className="main-content">
         <header className="app-header">
-          <h5 className="m-0 font-weight-bold" style={{ color: '#1E293B' }}>
-            Dental Clinic Management Portal
-          </h5>
-          <div className="d-flex align-items-center gap-3">
-            <span className="text-muted small">
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </span>
+          <h5 className="portal-title">DentalVision Portal</h5>
+          <div className="portal-tools">
+            {!hasRole(['SuperAdministrator']) && <PortalNotifications />}
+            <div className="portal-profile">
+              <strong>{user?.firstName} {user?.lastName}</strong>
+              <small>{getRoleName()}</small>
+            </div>
           </div>
         </header>
-        
+
         <div className="page-container">
           <div className="animate-fade-in">
             {children}
@@ -149,8 +150,8 @@ const AppLayout = ({ children }) => {
           <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '380px' }}>
             <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '16px', overflow: 'hidden' }}>
               <div className="modal-body p-4 text-center">
-                <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: '60px', height: '60px', backgroundColor: '#FEE2E2', color: '#DC2626' }}>
-                  <FaSignOutAlt size={24} />
+                <div className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style={{ width: '40px', height: '40px', color: '#b4232c' }}>
+                  <FiLogOut size={24} aria-hidden="true" />
                 </div>
                 <h5 className="font-weight-bold text-dark mb-2">Confirm Sign Out</h5>
                 <p className="text-muted small mb-0">Are you sure you want to log out of your account?</p>

@@ -1,3 +1,6 @@
+import StatusBadge from '../components/common/StatusBadge';
+import TablePagination from '../components/common/TablePagination';
+import { useTablePagination } from '../hooks/useTablePagination';
 import React, { useState, useEffect } from 'react';
 import { FaFilePdf, FaSearch, FaFileMedicalAlt, FaEye } from 'react-icons/fa';
 import api from '../services/api';
@@ -58,6 +61,8 @@ export const ClinicalReports = () => {
     return pat.includes(term) || den.includes(term) || idStr.includes(term);
   });
 
+  const pagination = useTablePagination(filteredReports, search);
+
   return (
     <div className="container-fluid p-4 animate-fade-in" style={{ maxWidth: '1440px' }}>
       {/* Page Header */}
@@ -93,9 +98,6 @@ export const ClinicalReports = () => {
               )}
             </div>
           </div>
-          <div className="col-md-6 col-lg-8 text-md-end text-muted small">
-            Showing <strong>{filteredReports.length}</strong> clinical report{filteredReports.length !== 1 ? 's' : ''}
-          </div>
         </div>
       </div>
 
@@ -119,25 +121,23 @@ export const ClinicalReports = () => {
                   <th className="py-3">Patient Name</th>
                   <th className="py-3">Attending Clinician</th>
                   <th className="py-3">Assessment Date</th>
-                  <th className="py-3">Plaque Coverage</th>
+                  <th className="cell-number">Plaque Coverage</th>
                   <th className="py-3">Verification Status</th>
                   <th className="py-3 text-end px-4">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredReports.map(r => (
+                {pagination.items.map(r => (
                   <tr key={r.id} className="border-bottom">
                     <td className="py-3 px-4 font-weight-bold text-primary">#REP-00{r.id}</td>
                     <td className="py-3 font-weight-bold text-dark">{r.patientName}</td>
                     <td className="py-3 text-muted">{r.dentistName}</td>
                     <td className="py-3 text-muted">{new Date(r.reportDate).toLocaleDateString()}</td>
-                    <td className="py-3">
+                    <td className="cell-number">
                       <span className="font-weight-bold text-danger">{r.coveragePercentage?.toFixed(1) || 0}%</span>
                     </td>
                     <td className="py-3">
-                      <span className={`badge ${r.approvalStatus === 'Approved' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning border border-warning-subtle'} px-2.5 py-1 font-weight-bold`}>
-                        ● {r.approvalStatus}
-                      </span>
+                      <StatusBadge status={r.approvalStatus} />
                     </td>
                     <td className="py-3 text-end px-4">
                       <button 
@@ -154,6 +154,7 @@ export const ClinicalReports = () => {
             </table>
           </div>
         )}
+        {!loading && <TablePagination pagination={pagination} label="clinical reports" />}
       </div>
     </div>
   );

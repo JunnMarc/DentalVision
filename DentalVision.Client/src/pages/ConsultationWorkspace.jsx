@@ -1,3 +1,4 @@
+import { formatCurrency } from '../utils/currency';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import {
@@ -384,20 +385,20 @@ export const ConsultationWorkspace = () => {
 
       if (severityAdjustment === 'moderate') {
         extraFee += 1000;
-        reasonDetails += ' + Moderate Deep Scaling (+₱1,000)';
+        reasonDetails += ' + Moderate Deep Scaling (+' + formatCurrency(1000) + ')';
       } else if (severityAdjustment === 'severe') {
         extraFee += 2000;
-        reasonDetails += ' + Severe Ultrasonic Scaling (+₱2,000)';
+        reasonDetails += ' + Severe Ultrasonic Scaling (+' + formatCurrency(2000) + ')';
       } else if (severityAdjustment === 'custom') {
         extraFee += parseFloat(customPrice) || 0;
-        reasonDetails += ` + Custom Adjustment (+₱${customPrice})`;
+        reasonDetails += ` + Custom Adjustment (+${formatCurrency(customPrice)})`;
       }
 
       if (specialTools.trim()) {
         reasonDetails += ` (Tools: ${specialTools.trim()})`;
       }
 
-      finalRecommendations += `\n\n[ClinicalProcedures: ${reasonDetails} | TotalRecAmount: ₱${extraFee}]`;
+      finalRecommendations += `\n\n[ClinicalProcedures: ${reasonDetails} | TotalRecAmount: ${formatCurrency(extraFee)}]`;
 
       // 2. Validate plaque analysis if exists
       if (analysis?.id) {
@@ -494,7 +495,7 @@ export const ConsultationWorkspace = () => {
               <FaArrowLeft size={13} />
             </Link>
             <div
-              className="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center"
+              className="text-primary d-flex align-items-center justify-content-center"
               style={{ width: 48, height: 48 }}
             >
               <FaTooth size={22} />
@@ -530,7 +531,7 @@ export const ConsultationWorkspace = () => {
               </div>
             </div>
           ) : (
-            <div className="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+            <div className="status-text status-green">
               ✓ No Known Allergies
             </div>
           )}
@@ -586,7 +587,7 @@ export const ConsultationWorkspace = () => {
                 onClick={() => setActiveTab('plaque')}
                 style={{ background: 'none' }}
               >
-                <FaMicroscope /> 2. AI Plaque Scanner {coveragePercentage > 0 && <span className="badge bg-danger-subtle text-danger ms-1">{coveragePercentage}%</span>}
+                <FaMicroscope /> 2. AI Plaque Scanner {coveragePercentage > 0 && <span className="status-text status-red ms-1">{coveragePercentage}%</span>}
               </button>
             </li>
             <li className="nav-item">
@@ -769,9 +770,9 @@ export const ConsultationWorkspace = () => {
 
           {/* Right: Plaque Metrics & Tooth Mappings */}
           <div className="col-lg-5">
-            <div className="card shadow-sm border-0 p-4 mb-4 bg-white text-center" style={{ borderRadius: '16px' }}>
+            <div className="card shadow-sm border-0 p-4 mb-4 bg-white text-start" style={{ borderRadius: '16px' }}>
               <div className="text-muted small mb-1">Total Stained Plaque Area</div>
-              <div className="display-4 font-weight-bold text-danger mb-2" style={{ fontFamily: 'Outfit, sans-serif' }}>
+              <div className="card-number display-4 font-weight-bold text-danger mb-2" style={{ fontFamily: 'Outfit, sans-serif' }}>
                 {coveragePercentage}%
               </div>
               <div className="small text-muted">
@@ -791,7 +792,7 @@ export const ConsultationWorkspace = () => {
                   <table className="table table-sm table-hover align-middle mb-0 text-start" style={{ fontSize: '13px' }}>
                     <thead className="table-light">
                       <tr>
-                        <th>Tooth</th>
+                        <th className="cell-number">Tooth</th>
                         <th>Severity</th>
                         <th>Region(s)</th>
                         <th className="text-end">Action</th>
@@ -800,18 +801,16 @@ export const ConsultationWorkspace = () => {
                     <tbody>
                       {aggregatedMappings.map((m, idx) => (
                         <tr key={idx}>
-                          <td className="font-weight-bold text-primary">#{m.toothNumber}</td>
+                          <td className="cell-number font-weight-bold text-primary">#{m.toothNumber}</td>
                           <td>
-                            <span className={`badge ${m.plaqueLevel === 'High' ? 'bg-danger-subtle text-danger' : m.plaqueLevel === 'Medium' ? 'bg-warning-subtle text-warning' : 'bg-success-subtle text-success'}`}>
-                              {m.plaqueLevel}
-                            </span>
+                            <span className={'status-text status-' + (m.plaqueLevel === 'High' ? 'red' : m.plaqueLevel === 'Medium' ? 'amber' : 'green')}>{m.plaqueLevel}</span>
                           </td>
                           <td className="small text-muted">{m.regionsStr || 'Cervical'}</td>
                           <td className="text-end">
                             <button
                               type="button"
                               className="btn btn-sm btn-link text-danger p-0"
-                              title="Remove markers for this tooth"
+                              title="Remove markers for this tooth" aria-label="Remove markers for this tooth"
                               onClick={() => {
                                 const indicesSet = new Set(m.indices);
                                 setMappings(mappings.filter((_, i) => !indicesSet.has(i)));
@@ -874,13 +873,13 @@ export const ConsultationWorkspace = () => {
                         style={{ cursor: 'pointer' }}
                         onClick={() => handleToggleProcedure(proc.id)}
                       >
-                        <div>
+                        <div className="flex-grow-1">
                           <div className="font-weight-bold small text-dark">{proc.name}</div>
-                          <div className="text-muted xsmall">₱{proc.defaultPrice.toFixed(2)}</div>
+                          <div className="card-number text-muted xsmall">{formatCurrency(proc.defaultPrice)}</div>
                         </div>
                         <input
                           type="checkbox"
-                          className="form-check-input ms-2"
+                          className="form-check-input order-first me-2 flex-shrink-0"
                           checked={isChecked}
                           onChange={() => handleToggleProcedure(proc.id)}
                         />
@@ -905,8 +904,8 @@ export const ConsultationWorkspace = () => {
                   onChange={(e) => setSeverityAdjustment(e.target.value)}
                 >
                   <option value="none">Standard Case (No extra charge)</option>
-                  <option value="moderate">Moderate Case (+₱1,000 deep scaling)</option>
-                  <option value="severe">Severe Case (+₱2,000 ultrasonic & subgingival)</option>
+                  <option value="moderate">Moderate Case (+{formatCurrency(1000)} deep scaling)</option>
+                  <option value="severe">Severe Case (+{formatCurrency(2000)} ultrasonic & subgingival)</option>
                   <option value="custom">Custom recommended rate...</option>
                 </select>
               </div>
