@@ -40,7 +40,7 @@ namespace DentalVision.API.Middleware
             {
                 statusCode = context.Response.StatusCode,
                 message = "Internal Server Error. Please contact clinic systems support.",
-                details = exception.Message
+                details = context.Request.Path.StartsWithSegments("/api/guest-bookings") ? null : exception.Message
             };
 
             var jsonResponse = JsonSerializer.Serialize(response);

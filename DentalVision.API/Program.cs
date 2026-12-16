@@ -1,5 +1,6 @@
 using System.Text;
 using System.IO;
+using System.Threading.RateLimiting;
 using DentalVision.API.Middleware;
 using DentalVision.Application.Common;
 using DentalVision.Application.Interfaces;
@@ -78,6 +79,13 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("guest-booking", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 40, Window = TimeSpan.FromMinutes(5) }));
+});
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -105,6 +113,7 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.UseCors("CorsPolicy");
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

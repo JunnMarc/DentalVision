@@ -28,7 +28,8 @@ namespace DentalVision.API.Middleware
 
             var path = context.Request.Path.Value?.ToLower();
             if (string.IsNullOrEmpty(tenantSlug) && path != null && 
-                (path.Contains("/auth/login") || path.Contains("/auth/register") || path.Contains("/auth/register-clinic")))
+                (path.Contains("/auth/login") || path.Contains("/auth/register") || path.Contains("/auth/register-clinic")
+                    || context.Request.Path.StartsWithSegments("/api/guest-bookings")))
             {
                 tenantSlug = "default";
             }
