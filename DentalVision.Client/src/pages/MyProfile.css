@@ -7,7 +7,7 @@
   --line: color-mix(in srgb, var(--sky) 38%, white);
   --wash: color-mix(in srgb, var(--sky) 16%, white);
   --space: clamp(1rem, 2.5dvh, 1.5rem);
-  /* Leave room for two equal-width tabs and the booking button on narrow screens. */
+
   --gutter: clamp(1rem, 50vw - 26rem, 6rem);
   --motion: 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
   display: flex;
@@ -846,7 +846,6 @@
     overflow-wrap: anywhere;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
 
   .patient-welcome p {
