@@ -22,6 +22,7 @@ namespace DentalVision.Infrastructure.Persistence
         public DbSet<Dentist> Dentists { get; set; } = null!;
         public DbSet<Receptionist> Receptionists { get; set; } = null!;
         public DbSet<Patient> Patients { get; set; } = null!;
+        public DbSet<PatientPhoto> PatientPhotos { get; set; } = null!;
         public DbSet<Appointment> Appointments { get; set; } = null!;
         public DbSet<Invoice> Invoices { get; set; } = null!;
         public DbSet<InvoiceItem> InvoiceItems { get; set; } = null!;
@@ -34,6 +35,7 @@ namespace DentalVision.Infrastructure.Persistence
         public DbSet<Notification> Notifications { get; set; } = null!;
         public DbSet<ClinicSetting> ClinicSettings { get; set; } = null!;
         public DbSet<Service> Services { get; set; } = null!;
+        public DbSet<GuestBooking> GuestBookings { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -60,6 +62,11 @@ namespace DentalVision.Infrastructure.Persistence
             modelBuilder.Entity<Dentist>().ToTable("Users");
             modelBuilder.Entity<Receptionist>().ToTable("Users");
             modelBuilder.Entity<Patient>().ToTable("Patients");
+            modelBuilder.Entity<PatientPhoto>(photo =>
+            {
+                photo.HasKey(p => p.UserId);
+                photo.HasOne<User>().WithOne().HasForeignKey<PatientPhoto>(p => p.UserId);
+            });
             modelBuilder.Entity<Appointment>().ToTable("Appointments");
             modelBuilder.Entity<Invoice>().ToTable("Invoices");
             modelBuilder.Entity<InvoiceItem>().ToTable("Invoice_items");
@@ -72,6 +79,14 @@ namespace DentalVision.Infrastructure.Persistence
             modelBuilder.Entity<AuditLog>().ToTable("Audit_logs");
             modelBuilder.Entity<Notification>().ToTable("Notifications");
             modelBuilder.Entity<Service>().ToTable("Services");
+            modelBuilder.Entity<GuestBooking>(booking =>
+            {
+                booking.Property(b => b.Reference).HasMaxLength(24);
+                booking.Property(b => b.Email).HasMaxLength(254);
+                booking.HasIndex(b => b.Reference).IsUnique();
+                booking.HasOne(b => b.Invoice).WithOne().HasForeignKey<GuestBooking>(b => b.InvoiceId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
 
             // InvoiceItem -> Service relationship
             modelBuilder.Entity<InvoiceItem>()
@@ -144,7 +159,7 @@ namespace DentalVision.Infrastructure.Persistence
             modelBuilder.Entity<Invoice>().Property(i => i.DiscountAmount).HasPrecision(18, 2);
             modelBuilder.Entity<Invoice>().Property(i => i.TaxAmount).HasPrecision(18, 2);
             modelBuilder.Entity<Invoice>().Property(i => i.GrandTotal).HasPrecision(18, 2);
-            modelBuilder.Entity<Invoice>().Property(i => i.BalanceDue).HasPrecision(18, 2);
+            modelBuilder.Entity<Invoice>().Property(i => i.BalanceDue).HasPrecision(18, 2).IsConcurrencyToken();
 
             modelBuilder.Entity<InvoiceItem>().Property(ii => ii.UnitPrice).HasPrecision(18, 2);
             modelBuilder.Entity<InvoiceItem>().Property(ii => ii.LineTotal).HasPrecision(18, 2);
@@ -216,6 +231,19 @@ namespace DentalVision.Infrastructure.Persistence
                 foreach (var property in entry.Properties)
                 {
                     string propertyName = property.Metadata.Name;
+                    // Record the profile change without keeping copies of the patient's image.
+                    if (entry.Entity is PatientPhoto && propertyName == nameof(PatientPhoto.Image))
+                    {
+                        auditEntry.Action = entry.State switch
+                        {
+                            EntityState.Added => "CREATE",
+                            EntityState.Deleted => "DELETE",
+                            _ => "UPDATE"
+                        };
+                        continue;
+                    }
+                    if (entry.Entity is GuestBooking && propertyName is nameof(GuestBooking.Email) or nameof(GuestBooking.Reference))
+                        continue;
                     if (property.Metadata.IsPrimaryKey())
                     {
                         auditEntry.KeyValues[propertyName] = property.CurrentValue;

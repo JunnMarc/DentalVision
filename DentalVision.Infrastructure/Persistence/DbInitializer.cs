@@ -38,6 +38,27 @@ namespace DentalVision.Infrastructure.Persistence
             }
 
             context.Database.EnsureCreated();
+            context.Database.ExecuteSqlRaw("""
+                IF OBJECT_ID(N'dbo.PatientPhotos', N'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.PatientPhotos (
+                        UserId int NOT NULL PRIMARY KEY REFERENCES dbo.Users(Id) ON DELETE CASCADE,
+                        TenantId int NOT NULL,
+                        Image varbinary(max) NOT NULL
+                    );
+                END;
+                IF OBJECT_ID(N'dbo.GuestBookings', N'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.GuestBookings (
+                        Id uniqueidentifier NOT NULL PRIMARY KEY,
+                        TenantId int NOT NULL,
+                        InvoiceId int NOT NULL UNIQUE REFERENCES dbo.Invoices(Id),
+                        Reference nvarchar(24) NOT NULL UNIQUE,
+                        Email nvarchar(254) NOT NULL,
+                        PaymentMethod int NOT NULL
+                    );
+                END;
+                """);
 
             // 0. Seed tenants
             if (!context.Tenants.Any())
