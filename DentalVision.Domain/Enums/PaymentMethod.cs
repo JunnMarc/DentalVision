@@ -5,6 +5,7 @@ namespace DentalVision.Domain.Enums
         Cash,
         Card,
         Insurance,
-        BankTransfer
+        BankTransfer,
+        EWallet
     }
 }
